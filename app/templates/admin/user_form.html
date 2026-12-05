@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}新建账号 · 作业通{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('admin.users') }}">用户管理</a></li>
+    <li class="breadcrumb-item active">新建账号</li>
+  </ol>
+</nav>
+
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">新建账号</div>
+      <div class="card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="username">账号</label>
+            <input class="form-control" id="username" name="username" value="{{ values.username }}" required
+                   pattern="[A-Za-z0-9_-]{3,32}" placeholder="教师工号 / 学生学号">
+            <div class="form-text">3–32 位字母、数字、下划线或连字符，创建后作为登录名。</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="display_name">姓名</label>
+            <input class="form-control" id="display_name" name="display_name" value="{{ values.display_name }}" maxlength="50" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="role">角色</label>
+            <select class="form-select" id="role" name="role">
+              {% for key, label in role_labels.items() %}
+              <option value="{{ key }}" {{ 'selected' if values.role == key }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">学生的班级归属由任课教师导入名单时建立。</div>
+          </div>
+          <div class="alert alert-light border small">
+            <i class="bi bi-shield-lock me-1"></i>提交后系统生成一次性临时密码并只显示一次，用户首次登录必须修改。
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit">创建并生成密码</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}">取消</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

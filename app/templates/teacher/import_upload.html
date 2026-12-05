@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}导入学生 · {{ course_class.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">{{ course_class.name }}</a></li>
+    <li class="breadcrumb-item active">导入学生</li>
+  </ol>
+</nav>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">导入学生名单</h1>
+        <form method="post" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="file">选择文件</label>
+            <input class="form-control" type="file" id="file" name="file" accept=".xlsx,.csv" required>
+            <div class="form-text">支持 .xlsx（推荐）和 .csv；表头需为「学号」「姓名」两列。</div>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-cloud-upload me-1"></i>上传并预览</button>
+          <a class="btn btn-outline-secondary" href="{{ url_for('teacher.import_template', class_id=course_class.id) }}"><i class="bi bi-download me-1"></i>下载模板</a>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body small">
+        <div class="fw-semibold mb-2">导入规则</div>
+        <ul class="mb-0 ps-3 text-body-secondary">
+          <li>学号唯一；已存在的学号会更新姓名，并加入当前班级。</li>
+          <li>姓名为空、学号格式非法的行会在预览页标红，不写入数据库。</li>
+          <li>导入前可先在预览页确认，不会立即生效。</li>
+          <li>导入后可选择为尚未激活的学生生成临时密码。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

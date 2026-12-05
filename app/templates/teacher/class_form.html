@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ '新建班级' if mode == 'new' else '编辑班级' }} · 作业通{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+    {% if mode == 'edit' %}
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">{{ course_class.name }}</a></li>
+    <li class="breadcrumb-item active">编辑</li>
+    {% else %}
+    <li class="breadcrumb-item active">新建</li>
+    {% endif %}
+  </ol>
+</nav>
+
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">{{ '新建班级' if mode == 'new' else '编辑班级' }}</h1>
+        <p class="text-body-secondary small mb-4">班级代码会出现在下载目录结构中，建议使用英文/数字，如 FE2301。</p>
+        <form method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="name">班级名称 <span class="text-danger">*</span></label>
+            <input class="form-control" id="name" name="name" maxlength="50" value="{{ values.name }}" required>
+            <div class="form-text">例如：金融工程 2301 班</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="code">班级代码 <span class="text-danger">*</span></label>
+            <input class="form-control" id="code" name="code" maxlength="32" value="{{ values.code }}" pattern="[A-Za-z0-9_\-]{2,32}" required>
+            <div class="form-text">2–32 位字母、数字、下划线或短横线，全局唯一。</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="description">说明（可选）</label>
+            <textarea class="form-control" id="description" name="description" rows="2" maxlength="255">{{ values.description }}</textarea>
+          </div>
+          {% if mode == 'edit' %}
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="is_archived" name="is_archived" {{ 'checked' if course_class.is_archived }}>
+            <label class="form-check-label" for="is_archived">归档该班级（归档后不再出现在常用列表，但数据保留）</label>
+          </div>
+          {% endif %}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit">保存</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('teacher.class_detail', class_id=course_class.id) if mode == 'edit' else url_for('teacher.classes') }}">取消</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

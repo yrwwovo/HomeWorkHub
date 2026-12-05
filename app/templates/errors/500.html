@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · 作业通{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-4 fw-bold text-body-secondary">{{ code }}</div>
+  <h1 class="h4 mt-2">{{ title }}</h1>
+  <p class="text-body-secondary">{{ message }}</p>
+  <a class="btn btn-primary mt-2" href="{{ url_for('auth.index') }}">回到首页</a>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}审计日志 · 作业通{% endblock %}
+{% block content %}
+<h1 class="h4 mb-1">审计日志</h1>
+<p class="text-body-secondary small mb-3">课程、学生、作业、提交、下载、导入导出、账号与权限等关键操作均留痕，日志只读。</p>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-3"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="操作者账号/姓名/对象ID"></div>
+  <div class="col-sm-3">
+    <select class="form-select form-select-sm" name="action">
+      <option value="">全部动作</option>
+      {% for a in actions %}
+      <option value="{{ a }}" {{ 'selected' if action == a }}>{{ action_label(a) }}（{{ a }}）</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-2"><input class="form-control form-control-sm" type="date" name="from" value="{{ date_from }}"></div>
+  <div class="col-sm-2"><input class="form-control form-control-sm" type="date" name="to" value="{{ date_to }}"></div>
+  <div class="col-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">筛选</button></div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set log = row.log %}
+        <tr>
+          <td class="small text-nowrap">{{ log.created_at|localtime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td class="small">{{ log.actor.display_name if log.actor else '系统' }}<div class="text-body-secondary">{{ role_labels.get(log.actor_role or '', log.actor_role or '') }}</div></td>
+          <td class="small">{{ action_label(log.action) }}</td>
+          <td class="small text-body-secondary">{{ log.target_type or '' }}{% if log.target_id %} #{{ log.target_id }}{% endif %}</td>
+          <td class="small text-body-secondary text-truncate" style="max-width: 360px;" title="{% for k, v in row.detail.items() %}{{ k }}={{ v }}; {% endfor %}">
+            {% for k, v in row.detail.items() %}{{ k }}={{ v }}{% if not loop.last %}; {% endif %}{% endfor %}
+          </td>
+          <td class="small text-body-secondary font-monospace">{{ log.ip or '' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">没有匹配的日志。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer bg-white">
+    <nav><ul class="pagination pagination-sm mb-0">
+      {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+        <li class="page-item {{ 'active' if p == pagination.page }}">
+          <a class="page-link" href="{{ url_for('admin.audit_logs', q=q, action=action, from=date_from, to=date_to, page=p) }}">{{ p }}</a>
+        </li>
+        {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+      {% endfor %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

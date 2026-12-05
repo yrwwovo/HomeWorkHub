@@ -1,0 +1,9 @@
+* text=auto
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.zip binary
+*.woff2 binary
+*.exe binary
+*.png binary

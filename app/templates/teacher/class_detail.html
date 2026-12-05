@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ course_class.name }} · 作业通{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+    <li class="breadcrumb-item active">{{ course_class.name }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ course_class.name }}
+      {% if course_class.is_archived %}<span class="badge text-bg-secondary align-middle">已归档</span>{% endif %}
+    </h1>
+    <div class="text-body-secondary small">
+      <code>{{ course_class.code }}</code> · {{ students|length }} 名学生 · 创建于 {{ course_class.created_at|localtime("%Y-%m-%d") }}
+      {% if course_class.description %} · {{ course_class.description }}{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.class_edit', class_id=course_class.id) }}"><i class="bi bi-pencil me-1"></i>编辑</a>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('teacher.import_students', class_id=course_class.id) }}"><i class="bi bi-upload me-1"></i>导入学生</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('teacher.assignment_new', class_id=course_class.id) }}"><i class="bi bi-plus-lg me-1"></i>新建作业</a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">作业</span>
+    <span class="small text-body-secondary">{{ assignment_rows|length }} 个</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>作业</th><th>状态</th><th>截止时间</th><th class="text-center">提交/应交</th><th>创建时间</th><th class="text-end">操作</th></tr>
+      </thead>
+      <tbody>
+        {% for row in assignment_rows %}
+        {% set a = row.assignment %}
+        <tr>
+          <td><a class="fw-medium text-decoration-none" href="{{ url_for('teacher.assignment_detail', assignment_id=a.id) }}">{{ a.title }}</a></td>
+          <td>
+            {% if a.status == 'published' %}<span class="badge text-bg-success">已发布</span>
+            {% elif a.status == 'closed' %}<span class="badge text-bg-dark">已关闭</span>
+            {% else %}<span class="badge text-bg-secondary">草稿</span>{% endif %}
+          </td>
+          <td class="small">{{ a.deadline|localtime if a.deadline else '—' }}</td>
+          <td class="text-center small"><strong>{{ row.stats.submitted }}</strong> / {{ row.stats.total }}</td>
+          <td class="small text-body-secondary">{{ a.created_at|localtime("%Y-%m-%d") }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher.assignment_detail', assignment_id=a.id) }}">查看</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">还没有作业，点击右上角「新建作业」。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">学生名单</span>
+        <span class="small text-body-secondary">共 {{ students|length }} 人</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th>学号</th><th>姓名</th><th>账号状态</th><th class="text-end">操作</th></tr></thead>
+          <tbody>
+            {% for student in students %}
+            <tr>
+              <td><code>{{ student.student_no }}</code></td>
+              <td>{{ student.name }}</td>
+              <td class="small">
+                {% if student.user.has_password() %}
+                  <span class="text-success"><i class="bi bi-check-circle me-1"></i>已激活</span>
+                {% else %}
+                  <span class="text-warning"><i class="bi bi-hourglass-split me-1"></i>待发临时密码</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <form method="post" class="d-inline" action="{{ url_for('teacher.reset_student_password', class_id=course_class.id, student_id=student.id) }}"
+                      onsubmit="return confirm('确定重置 {{ student.name }} 的密码？旧密码将立即失效。');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit">重置密码</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-body-secondary py-4">
+              还没有学生。先 <a href="{{ url_for('teacher.import_students', class_id=course_class.id) }}">导入名单</a>。
+            </td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">最近导入</div>
+      <ul class="list-group list-group-flush">
+        {% for batch in recent_imports %}
+        <li class="list-group-item small">
+          <div class="d-flex justify-content-between">
+            <span>{{ batch.filename or '名单导入' }}</span>
+            <span class="text-body-secondary">{{ batch.created_at|localtime("%m-%d %H:%M") }}</span>
+          </div>
+          <div class="text-body-secondary">共 {{ batch.total_rows }} 行 · 成功 {{ batch.valid_rows }} · 失败 {{ batch.invalid_rows }}</div>
+        </li>
+        {% else %}
+        <li class="list-group-item small text-body-secondary">暂无导入记录。</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card border-0 shadow-sm mt-3">
+      <div class="card-body small text-body-secondary">
+        <div class="fw-semibold text-body mb-2">提示</div>
+        学生初始密码由教师导入后生成；学生首次登录必须修改密码。重置密码后旧会话会立即失效。
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

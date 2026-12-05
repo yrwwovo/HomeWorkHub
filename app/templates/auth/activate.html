@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}设置初始密码 · 作业通{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 68vh;">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 p-lg-5">
+        <div class="text-center mb-4">
+          <div class="display-6 text-primary"><i class="bi bi-person-plus"></i></div>
+          <h1 class="h4 mt-2 mb-1">设置初始密码</h1>
+          <p class="text-body-secondary small mb-0">教师导入名单后，学生首次使用在此激活账号</p>
+        </div>
+        <form method="post" action="{{ url_for('auth.activate') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="username">学号</label>
+            <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="name">姓名</label>
+            <input class="form-control" id="name" name="name" value="{{ name }}" autocomplete="name" required>
+            <div class="form-text">与教师导入名单中的姓名一致，用于核验身份。</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">新密码</label>
+            <input class="form-control" id="password" name="password" type="password" autocomplete="new-password" required>
+            <div class="form-text">8–20 位，须同时包含大写字母、小写字母和数字，不能包含空格。</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="confirm_password">确认新密码</label>
+            <input class="form-control" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
+          </div>
+          <button class="btn btn-primary w-100" type="submit">
+            <i class="bi bi-check2-circle me-1"></i>设置密码
+          </button>
+        </form>
+        <p class="small text-body-secondary mt-3 mb-0">
+          已设置过密码？<a href="{{ url_for('auth.login') }}">返回登录</a>。忘记密码请联系任课教师重置。
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

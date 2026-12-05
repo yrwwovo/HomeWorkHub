@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} · 作业通{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">{{ course_class.name }}</a></li>
+    <li class="breadcrumb-item active">{{ assignment.title }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ assignment.title }}
+      {% if assignment.status == 'published' %}<span class="badge text-bg-success align-middle">已发布</span>
+      {% elif assignment.status == 'closed' %}<span class="badge text-bg-dark align-middle">已关闭</span>
+      {% else %}<span class="badge text-bg-secondary align-middle">草稿</span>{% endif %}
+    </h1>
+    <div class="text-body-secondary small">
+      {{ course_class.name }} · 截止：{{ assignment.deadline|localtime if assignment.deadline else '未设置' }}
+      · {{ '允许迟交' if assignment.allow_late else '不允许迟交' }}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('teacher.assignment_edit', assignment_id=assignment.id) }}"><i class="bi bi-pencil me-1"></i>编辑</a>
+    {% if assignment.status == 'published' %}
+    <form method="post" action="{{ url_for('teacher.assignment_status', assignment_id=assignment.id) }}" onsubmit="return confirm('关闭后学生将不能提交，确定？');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="close">
+      <button class="btn btn-sm btn-outline-dark" type="submit">关闭作业</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('teacher.assignment_status', assignment_id=assignment.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="publish">
+      <button class="btn btn-sm btn-success" type="submit">{{ '重新发布' if assignment.status == 'closed' else '发布作业' }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for label, value, color in [('应交', stats.total, 'primary'), ('已交', stats.submitted, 'success'), ('未交', stats.missing, 'danger'), ('迟交', stats.late, 'warning')] %}
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="small text-body-secondary">{{ label }}</div>
+      <div class="h3 mb-0 text-{{ color }}">{{ value }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('teacher.download_zip', assignment_id=assignment.id, mode='all') }}">
+      <i class="bi bi-file-zip me-1"></i>下载全部（{{ stats.submitted }}）
+    </a>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('teacher.download_zip', assignment_id=assignment.id, mode='new') }}">
+      <i class="bi bi-arrow-repeat me-1"></i>仅下载新提交
+    </a>
+    <span class="small text-body-secondary">
+      {% if last_batch %}上次批量下载：{{ last_batch|localtime }}{% else %}尚未批量下载过{% endif %}
+    </span>
+    <span class="vr d-none d-lg-block"></span>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.export_submissions', assignment_id=assignment.id) }}"><i class="bi bi-file-earmark-excel me-1"></i>导出提交记录</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.export_missing', assignment_id=assignment.id) }}"><i class="bi bi-file-earmark-x me-1"></i>导出未交名单</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.download_logs', assignment_id=assignment.id) }}"><i class="bi bi-journal-text me-1"></i>下载台账</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">提交规则</div>
+      <div class="card-body small">
+        <dl class="row mb-0">
+          <dt class="col-5 text-body-secondary fw-normal">允许格式</dt><dd class="col-7">{{ assignment.allowed_exts }}</dd>
+          <dt class="col-5 text-body-secondary fw-normal">单文件上限</dt><dd class="col-7">{{ assignment.max_size_mb }} MB</dd>
+          <dt class="col-5 text-body-secondary fw-normal">文件数量</dt><dd class="col-7">最多 {{ assignment.max_files }} 个</dd>
+          <dt class="col-5 text-body-secondary fw-normal">命名模板</dt><dd class="col-7"><code class="text-break">{{ assignment.naming_template }}</code></dd>
+          <dt class="col-5 text-body-secondary fw-normal">保存文件夹</dt><dd class="col-7"><code>uploads/{{ course_class.code }}/{{ assignment.folder_name }}/</code></dd>
+        </dl>
+        <hr>
+        <div class="text-body-secondary">文件名预览（按当前规则）</div>
+        <ul class="list-unstyled mb-0 mt-1">
+          {% for p in previews %}
+          <li class="font-monospace text-truncate" title="{{ p.name }}">{{ p.name or p.error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% if assignment.description %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">作业说明</div>
+      <div class="card-body small text-body-secondary" style="white-space: pre-wrap;">{{ assignment.description }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">学生提交</span>
+        <span class="small text-body-secondary">{{ stats.submitted }}/{{ stats.total }} 已提交</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>学生</th><th>状态</th><th>提交时间</th><th>最终文件名</th><th class="text-end">大小</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for student in students %}
+            {% set sub = latest.get(student.id) %}
+            <tr class="{{ 'table-warning' if sub and sub.is_late }}">
+              <td>
+                <div class="fw-medium">{{ student.name }}</div>
+                <div class="small text-body-secondary">{{ student.student_no }}</div>
+              </td>
+              <td class="small">
+                {% if sub %}
+                  <span class="badge text-bg-success">v{{ sub.version }}</span>
+                  {% if sub.is_late %}<span class="badge text-bg-warning">迟交</span>{% endif %}
+                {% else %}
+                  <span class="badge text-bg-light text-danger">未提交</span>
+                {% endif %}
+              </td>
+              <td class="small text-nowrap">{{ sub.submitted_at|localtime if sub else '—' }}</td>
+              <td class="small">
+                {% if sub and sub.file %}
+                  <span class="font-monospace" title="{{ sub.file.stored_name }}">{{ sub.file.stored_name|truncate(32, True, '…') }}</span>
+                  <div class="text-body-secondary font-monospace" title="{{ sub.file.sha256 }}">sha256: {{ sub.file.sha256[:10] }}…</div>
+                {% else %}—{% endif %}
+              </td>
+              <td class="text-end small">{{ sub.file.size|filesize if sub and sub.file else '—' }}</td>
+              <td class="text-end">
+                {% if sub and sub.file %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher.download_submission', submission_id=sub.id) }}"><i class="bi bi-download"></i></a>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-body-secondary py-4">班级还没有学生。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if missing %}
+    <div class="alert alert-light border mt-3 small mb-0">
+      <strong>未提交（{{ missing|length }}）：</strong>
+      {% for s in missing %}{{ s.name }}（{{ s.student_no }}）{% if not loop.last %}、{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

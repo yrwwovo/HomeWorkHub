@@ -1,0 +1,62 @@
+:root {
+  --hh-ink: #1d3557;
+  --hh-accent: #2b5d8a;
+}
+
+body {
+  background: #f6f7fb;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+.navbar-hh {
+  background: linear-gradient(90deg, var(--hh-ink), var(--hh-accent));
+}
+
+.navbar-hh .nav-link {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.navbar-hh .nav-link:hover,
+.navbar-hh .nav-link.active {
+  color: #fff;
+}
+
+.card {
+  border-radius: 0.75rem;
+}
+
+.card-header {
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
+}
+
+code {
+  word-break: break-all;
+}
+
+.table > :not(caption) > * > * {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.font-monospace {
+  font-size: 0.86em;
+}
+
+footer.hh-footer {
+  background: #fff;
+  border-top: 1px solid #e9ecef;
+  color: #6c757d;
+}
+
+.login-wrap {
+  min-height: calc(100vh - 220px);
+  display: flex;
+  align-items: center;
+}
