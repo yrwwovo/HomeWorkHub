@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}作业 · 作业通{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">作业</h1>
+    <p class="text-body-secondary small mb-0">按班级查看作业的提交进度</p>
+  </div>
+  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('teacher.classes') }}"><i class="bi bi-collection me-1"></i>从班级创建作业</a>
+</div>
+
+<ul class="nav nav-pills mb-3 gap-1">
+  {% for key, label in [('all','全部'),('draft','草稿'),('published','已发布'),('closed','已关闭')] %}
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status == key }}" href="{{ url_for('teacher.assignments', status=key) }}">{{ label }} <span class="badge text-bg-light ms-1">{{ counts[key] }}</span></a>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>作业</th><th>班级</th><th>状态</th><th>截止时间</th><th class="text-center">提交/应交</th><th>命名模板</th><th class="text-end">操作</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set a = row.assignment %}
+        <tr>
+          <td><a class="fw-medium text-decoration-none" href="{{ url_for('teacher.assignment_detail', assignment_id=a.id) }}">{{ a.title }}</a></td>
+          <td class="small">{{ a.course_class.name }}</td>
+          <td>
+            {% if a.status == 'published' %}<span class="badge text-bg-success">已发布</span>
+            {% elif a.status == 'closed' %}<span class="badge text-bg-dark">已关闭</span>
+            {% else %}<span class="badge text-bg-secondary">草稿</span>{% endif %}
+          </td>
+          <td class="small">{{ a.deadline|localtime if a.deadline else '—' }}</td>
+          <td class="text-center small">
+            <div class="progress" style="height:6px;width:80px;margin:0 auto 2px;">
+              <div class="progress-bar" style="width: {{ row.stats.rate }}%"></div>
+            </div>
+            {{ row.stats.submitted }}/{{ row.stats.total }}
+          </td>
+          <td class="small"><code>{{ a.naming_template }}</code></td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher.assignment_detail', assignment_id=a.id) }}">查看</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-body-secondary py-5">该分类下暂无作业。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

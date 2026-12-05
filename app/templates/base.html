@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}作业通 HomeworkHub{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="bg-body-tertiary">
+<nav class="navbar navbar-expand-lg navbar-dark navbar-hh">
+  <div class="container">
+    <a class="navbar-brand fw-semibold" href="{{ url_for('auth.index') }}">
+      <i class="bi bi-journal-check me-1"></i>作业通 <span class="text-white-50 small">HomeworkHub</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain" aria-controls="navMain" aria-expanded="false" aria-label="切换导航">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMain">
+      {% if current_user.is_authenticated %}
+      <ul class="navbar-nav me-auto">
+        {% if current_user.role == 'teacher' %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('teacher.dashboard') }}">工作台</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('teacher.assignments') }}">作业</a></li>
+        {% elif current_user.role == 'student' %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('student.dashboard') }}">我的作业</a></li>
+        {% elif current_user.role == 'admin' %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.dashboard') }}">概览</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.users') }}">用户管理</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.classes') }}">班级查询</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.audit_logs') }}">审计日志</a></li>
+        {% endif %}
+      </ul>
+      <div class="d-flex align-items-center gap-3">
+        <span class="text-white-50 small">
+          <i class="bi bi-person-circle me-1"></i>{{ current_user.display_name }}
+          <span class="badge text-bg-light ms-1">{{ {'teacher':'教师','student':'学生','admin':'管理员'}.get(current_user.role, current_user.role) }}</span>
+        </span>
+        <a class="btn btn-sm btn-outline-light" href="{{ url_for('auth.change_password') }}">修改密码</a>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-light" type="submit">退出</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mb-3">
+        {% for category, message in messages %}
+          {% set cat = 'danger' if category == 'error' else category %}
+          <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="关闭"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="text-center text-body-secondary small py-4">
+  作业通 HomeworkHub · 金融工程课程设计 · {{ current_year }}
+</footer>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

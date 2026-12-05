@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} · 作业通{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('student.dashboard') }}">我的作业</a></li>
+    <li class="breadcrumb-item active">{{ assignment.title }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ assignment.title }}</h1>
+    <div class="text-body-secondary small">
+      {{ assignment.course_class.name }} · 截止 {{ assignment.deadline|localtime if assignment.deadline else '未设置' }}
+      · {{ '允许迟交' if assignment.allow_late else '不允许迟交' }}
+    </div>
+  </div>
+  <div>
+    {% if submission %}
+      <span class="badge text-bg-success fs-6">已提交 v{{ submission.version }}</span>
+      {% if submission.is_late %}<span class="badge text-bg-warning fs-6">迟交</span>{% endif %}
+    {% elif assignment.is_open() %}
+      <span class="badge text-bg-warning fs-6">未提交</span>
+    {% else %}
+      <span class="badge text-bg-danger fs-6">已截止</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    {% if submission %}
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold"><i class="bi bi-receipt me-1"></i>提交回执</span>
+        <span class="small text-body-secondary">回执编号 #{{ submission.id }}</span>
+      </div>
+      <div class="card-body">
+        <dl class="row small mb-3">
+          <dt class="col-4 text-body-secondary fw-normal">提交编号</dt><dd class="col-8 font-monospace">#{{ submission.id }}</dd>
+          <dt class="col-4 text-body-secondary fw-normal">提交时间</dt><dd class="col-8">{{ submission.submitted_at|localtime('%Y-%m-%d %H:%M:%S') }}</dd>
+          <dt class="col-4 text-body-secondary fw-normal">版本</dt><dd class="col-8">v{{ submission.version }}</dd>
+          <dt class="col-4 text-body-secondary fw-normal">是否迟交</dt><dd class="col-8">{{ '是' if submission.is_late else '否' }}</dd>
+          {% if submission.note %}<dt class="col-4 text-body-secondary fw-normal">备注</dt><dd class="col-8">{{ submission.note }}</dd>{% endif %}
+        </dl>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light"><tr><th>最终文件名</th><th>大小</th><th>SHA-256</th><th></th></tr></thead>
+            <tbody>
+              {% for f in submission.files %}
+              <tr>
+                <td class="small font-monospace text-break">{{ f.stored_name }}<div class="text-body-secondary">原文件：{{ f.original_name }}</div></td>
+                <td class="small text-nowrap">{{ f.size|filesize }}</td>
+                <td class="small font-monospace text-break" title="{{ f.sha256 }}">{{ f.sha256 }}</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ url_for('student.download_file', submission_id=submission.id, file_id=f.id) }}"><i class="bi bi-download me-1"></i>下载核对</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="alert alert-light border small mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>请核对以上文件名、大小与 SHA-256，作为提交凭证。重新提交会生成新的版本 v{{ submission.version + 1 }}。
+        </div>
+        {% if assignment.is_open() %}
+        <form method="post" action="{{ url_for('student.withdraw', submission_id=submission.id) }}" class="mt-3" onsubmit="return confirm('撤回后文件将移入回收站，确定撤回 v{{ submission.version }}？');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>撤回本次提交</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if history %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">提交历史</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>版本</th><th>提交时间</th><th>状态</th><th class="text-end">大小</th></tr></thead>
+          <tbody>
+            {% for h in history %}
+            <tr>
+              <td>v{{ h.version }}{% if h.is_effective %} <span class="badge text-bg-success">当前</span>{% endif %}</td>
+              <td class="small text-nowrap">{{ h.submitted_at|localtime }}</td>
+              <td class="small">{{ h.status_label }}{% if h.is_late %} <span class="badge text-bg-warning">迟交</span>{% endif %}</td>
+              <td class="text-end small">{{ h.file.size|filesize if h.file else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">提交要求</div>
+      <div class="card-body small">
+        <dl class="row mb-0">
+          <dt class="col-5 text-body-secondary fw-normal">允许格式</dt><dd class="col-7">{{ assignment.allowed_exts }}</dd>
+          <dt class="col-5 text-body-secondary fw-normal">单文件上限</dt><dd class="col-7">{{ assignment.max_size_mb }} MB</dd>
+          <dt class="col-5 text-body-secondary fw-normal">文件数量</dt><dd class="col-7">最多 {{ assignment.max_files }} 个</dd>
+          <dt class="col-5 text-body-secondary fw-normal">命名规则</dt><dd class="col-7"><code class="text-break">{{ assignment.naming_template }}</code></dd>
+        </dl>
+        {% if preview %}<hr><div class="text-body-secondary">你的文件名将类似：</div><div class="font-monospace text-break">{{ preview }}</div>{% endif %}
+        {% if assignment.description %}<hr><div class="text-body-secondary" style="white-space: pre-wrap;">{{ assignment.description }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if not assignment.is_published %}
+    <div class="alert alert-secondary">该作业当前不可提交。</div>
+    {% elif not assignment.is_open() and not assignment.late_allowed() %}
+    <div class="alert alert-danger"><i class="bi bi-lock me-1"></i>作业已截止且不允许迟交，无法再提交。</div>
+    {% else %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">{{ '迟交提交' if not assignment.is_open() else '提交流程' }}</div>
+      <div class="card-body">
+        {% if not assignment.is_open() %}
+        <div class="alert alert-warning small py-2">已过截止时间，本次提交将被标记为「迟交」。</div>
+        {% endif %}
+        <form method="post" action="{{ url_for('student.submit', assignment_id=assignment.id) }}" enctype="multipart/form-data" id="submit-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="files">选择文件</label>
+            <input class="form-control" type="file" id="files" name="files" multiple
+                   accept="{% for ext in assignment.ext_list %}.{{ ext }}{% if not loop.last %},{% endif %}{% endfor %}">
+            <div class="form-text">最多 {{ assignment.max_files }} 个文件，单个不超过 {{ assignment.max_size_mb }} MB；系统会自动重命名。</div>
+            <ul class="list-unstyled small mt-2 mb-0" id="picked-files"></ul>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="note">备注（可选）</label>
+            <input class="form-control form-control-sm" id="note" name="note" maxlength="255" placeholder="例如：实验报告 + 源码压缩包">
+          </div>
+          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-cloud-arrow-up me-1"></i>确认提交</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const input = document.getElementById('files');
+  const list = document.getElementById('picked-files');
+  const maxCount = {{ assignment.max_files }};
+  if (input) {
+    input.addEventListener('change', () => {
+      list.innerHTML = '';
+      const files = Array.from(input.files);
+      files.forEach((f) => {
+        const li = document.createElement('li');
+        li.className = 'font-monospace text-break';
+        li.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
+        list.appendChild(li);
+      });
+      if (files.length > maxCount) {
+        const li = document.createElement('li');
+        li.className = 'text-danger';
+        li.textContent = `最多只能选择 ${maxCount} 个文件，当前 ${files.length} 个。`;
+        list.appendChild(li);
+      }
+    });
+  }
+</script>
+{% endblock %}

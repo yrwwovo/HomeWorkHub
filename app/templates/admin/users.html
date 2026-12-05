@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}用户管理 · 作业通{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">用户管理</h1>
+    <p class="text-body-secondary small mb-0">共 {{ pagination.total }} 个账号。管理员不能设置明文密码，只能重置为一次性临时密码。</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('admin.user_new') }}"><i class="bi bi-person-plus me-1"></i>新建账号</a>
+</div>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-4">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="账号或姓名">
+  </div>
+  <div class="col-sm-3">
+    <select class="form-select form-select-sm" name="role">
+      <option value="">全部角色</option>
+      {% for key, label in role_labels.items() %}
+      <option value="{{ key }}" {{ 'selected' if role == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-sm btn-outline-secondary" type="submit">筛选</button></div>
+</form>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>账号</th><th>姓名</th><th>角色</th><th>状态</th><th>最近登录</th><th class="text-end">操作</th></tr>
+      </thead>
+      <tbody>
+        {% for u in pagination.items %}
+        <tr class="{{ 'table-secondary' if not u.is_active }}">
+          <td class="font-monospace small">{{ u.username }}</td>
+          <td class="small">{{ u.display_name }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin.user_role', user_id=u.id) }}" class="d-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select class="form-select form-select-sm" name="role" style="width: 100px;" {{ 'disabled' if u.id == current_user.id }}>
+                {% for key, label in role_labels.items() %}
+                <option value="{{ key }}" {{ 'selected' if u.role == key }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              {% if u.id != current_user.id %}<button class="btn btn-sm btn-outline-secondary" type="submit">改</button>{% endif %}
+            </form>
+          </td>
+          <td class="small">
+            {% if u.is_active %}<span class="badge text-bg-success">启用</span>{% else %}<span class="badge text-bg-secondary">停用</span>{% endif %}
+            {% if u.must_change_password %}<span class="badge text-bg-info">待改密</span>{% endif %}
+            {% if u.locked_until and u.locked_until > now %}<span class="badge text-bg-danger">锁定中</span>{% endif %}
+          </td>
+          <td class="small text-nowrap">{{ u.last_login_at|localtime if u.last_login_at else '从未' }}</td>
+          <td class="text-end text-nowrap">
+            {% if u.id != current_user.id %}
+            <form class="d-inline" method="post" action="{{ url_for('admin.user_toggle', user_id=u.id) }}"
+                  onsubmit="return confirm('确定{{ '停用' if u.is_active else '启用' }} {{ u.username }}？');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">{{ '停用' if u.is_active else '启用' }}</button>
+            </form>
+            {% endif %}
+            <form class="d-inline" method="post" action="{{ url_for('admin.reset_password', user_id=u.id) }}"
+                  onsubmit="return confirm('重置 {{ u.username }} 的密码？旧密码将立即失效。');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-warning" type="submit">重置密码</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-body-secondary py-4">没有匹配的账号。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer bg-white">
+    <nav><ul class="pagination pagination-sm mb-0">
+      {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+        <li class="page-item {{ 'active' if p == pagination.page }}">
+          <a class="page-link" href="{{ url_for('admin.users', q=q, role=role, page=p) }}">{{ p }}</a>
+        </li>
+        {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+      {% endfor %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

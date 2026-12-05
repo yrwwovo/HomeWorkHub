@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}导入结果 · {{ course_class.name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <i class="bi bi-check-circle-fill text-success fs-3"></i>
+          <h1 class="h4 mb-0">导入完成</h1>
+        </div>
+        <p class="text-body-secondary small mb-4">{{ filename }} → {{ course_class.name }}（{{ course_class.code }}）</p>
+        <div class="row text-center g-2">
+          <div class="col-4"><div class="border rounded py-2"><div class="h4 mb-0">{{ summary.enrolled }}</div><div class="small text-body-secondary">新加入班级</div></div></div>
+          <div class="col-4"><div class="border rounded py-2"><div class="h4 mb-0">{{ summary.created_students }}</div><div class="small text-body-secondary">新建学生</div></div></div>
+          <div class="col-4"><div class="border rounded py-2"><div class="h4 mb-0">{{ summary.renamed }}</div><div class="small text-body-secondary">更新姓名</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    {% if credentials %}
+    <div class="alert alert-warning">
+      <i class="bi bi-exclamation-triangle me-1"></i>
+      以下临时密码<strong>只显示这一次</strong>，请立即复制并通过安全渠道发给学生；学生首次登录会被要求修改密码。
+    </div>
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light"><tr><th>学号</th><th>姓名</th><th>临时密码</th></tr></thead>
+          <tbody>
+            {% for c in credentials %}
+            <tr><td><code>{{ c.student_no }}</code></td><td>{{ c.name }}</td><td><code class="fs-6">{{ c.password }}</code></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+      <a class="btn btn-primary" href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">返回班级</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('teacher.import_students', class_id=course_class.id) }}">继续导入</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

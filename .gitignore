@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+*.db
+*.sqlite3
+.env
+docs/ai-screenshots/
+dist/
+.dsh-office-*/
+*.log

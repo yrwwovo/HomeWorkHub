@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}登录 · 作业通{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 68vh;">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 p-lg-5">
+        <div class="text-center mb-4">
+          <div class="display-6 text-primary"><i class="bi bi-journal-check"></i></div>
+          <h1 class="h4 mt-2 mb-1">作业通 HomeworkHub</h1>
+          <p class="text-body-secondary small mb-0">课程作业提交与归档平台</p>
+        </div>
+        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="username">用户名 / 学号</label>
+            <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">密码</label>
+            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="remember" name="remember">
+            <label class="form-check-label small" for="remember">记住我（7 天）</label>
+          </div>
+          <button class="btn btn-primary w-100" type="submit">
+            <i class="bi bi-box-arrow-in-right me-1"></i>登录
+          </button>
+        </form>
+        <hr class="my-4">
+        <p class="small text-body-secondary mb-2">
+          第一次使用、还没有密码？<a href="{{ url_for('auth.activate') }}">用学号和姓名设置初始密码</a>。
+        </p>
+        <p class="small text-body-secondary mb-0">
+          学生账号由任课教师导入；若已收到临时密码，首次登录须修改密码。
+          忘记密码请联系任课教师或管理员重置。
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

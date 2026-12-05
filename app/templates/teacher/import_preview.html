@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}导入预览 · {{ course_class.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">{{ course_class.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.import_students', class_id=course_class.id) }}">导入学生</a></li>
+    <li class="breadcrumb-item active">预览</li>
+  </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">导入预览</h1>
+  <span class="small text-body-secondary">{{ payload.filename }}</span>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-3"><div class="small text-body-secondary">总行数</div><div class="h4 mb-0">{{ payload.valid|length + payload.errors|length }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-3"><div class="small text-body-secondary">可导入</div><div class="h4 mb-0 text-success">{{ payload.valid|length }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-3"><div class="small text-body-secondary">错误行</div><div class="h4 mb-0 text-danger">{{ payload.errors|length }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-3"><div class="small text-body-secondary">目标班级</div><div class="h6 mb-0">{{ course_class.code }}</div></div></div></div>
+</div>
+
+{% if payload.errors %}
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white fw-semibold text-danger">需要修正的行（不会导入）</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead class="table-light"><tr><th>行号</th><th>学号</th><th>姓名</th><th>原因</th></tr></thead>
+      <tbody>
+        {% for row in payload.errors %}
+        <tr class="table-danger">
+          <td>{{ row.row }}</td><td>{{ row.student_no }}</td><td>{{ row.name }}</td><td>{{ row.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-semibold">可导入的 {{ payload.valid|length }} 行</div>
+  <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+    <table class="table table-sm table-striped mb-0">
+      <thead class="table-light"><tr><th>行号</th><th>学号</th><th>姓名</th></tr></thead>
+      <tbody>
+        {% for row in payload.valid %}
+        <tr><td>{{ row.row }}</td><td><code>{{ row.student_no }}</code></td><td>{{ row.name }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white">
+    <form method="post" class="d-flex flex-wrap align-items-center gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-check m-0">
+        <input class="form-check-input" type="checkbox" id="issue_passwords" name="issue_passwords" checked>
+        <label class="form-check-label small" for="issue_passwords">为尚未激活的学生生成临时密码（只显示一次）</label>
+      </div>
+      <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('teacher.import_students', class_id=course_class.id) }}">重新上传</a>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>确认导入 {{ payload.valid|length }} 人</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

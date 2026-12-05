@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}我的作业 · 作业通{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">我的作业</h1>
+    <p class="text-body-secondary small mb-0">{{ student.name }} · 学号 {{ student.student_no }} · 共 {{ class_count }} 门课程</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="small text-body-secondary">待提交</div>
+      <div class="h3 mb-0 text-warning">{{ pending|length }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="small text-body-secondary">已提交</div>
+      <div class="h3 mb-0 text-success">{{ rows|selectattr('submission')|list|length }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card border-0 shadow-sm"><div class="card-body py-3">
+      <div class="small text-body-secondary">全部作业</div>
+      <div class="h3 mb-0">{{ rows|length }}</div>
+    </div></div>
+  </div>
+</div>
+
+{% if pending %}
+<div class="alert alert-warning d-flex gap-2 align-items-start">
+  <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+  <div>
+    <strong>你还有 {{ pending|length }} 份作业未提交：</strong>
+    {% for row in pending[:4] %}
+      <a class="alert-link" href="{{ url_for('student.assignment_detail', assignment_id=row.assignment.id) }}">{{ row.assignment.title }}</a>{% if not loop.last %}、{% endif %}
+    {% endfor %}{% if pending|length > 4 %} 等{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>课程</th><th>作业</th><th>截止时间</th><th>状态</th><th class="text-end">操作</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set a = row.assignment %}{% set sub = row.submission %}
+        <tr>
+          <td class="small">{{ a.course_class.name }}</td>
+          <td>
+            <div class="fw-medium">{{ a.title }}</div>
+            {% if a.max_size_mb %}<div class="small text-body-secondary">≤ {{ a.max_size_mb }} MB · {{ a.allowed_exts }}</div>{% endif %}
+          </td>
+          <td class="small text-nowrap">
+            {{ a.deadline|localtime if a.deadline else '未设置' }}
+            {% if row.overdue %}<div class="text-danger small">已截止</div>{% endif %}
+          </td>
+          <td>
+            {% if sub %}
+              <span class="badge text-bg-success">已提交 v{{ sub.version }}</span>
+              {% if sub.is_late %}<span class="badge text-bg-warning">迟交</span>{% endif %}
+            {% elif row.open %}
+              <span class="badge text-bg-warning">未提交</span>
+            {% else %}
+              <span class="badge text-bg-danger">未提交（已截止）</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm {{ 'btn-primary' if row.open and not sub else 'btn-outline-secondary' }}"
+               href="{{ url_for('student.assignment_detail', assignment_id=a.id) }}">
+              {{ '去提交' if row.open and not sub else '查看' }}
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-body-secondary py-5">暂无已发布的作业。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ '新建作业' if mode == 'new' else '编辑作业' }} · {{ course_class.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('teacher.class_detail', class_id=course_class.id) }}">{{ course_class.name }}</a></li>
+    <li class="breadcrumb-item active">{{ '新建作业' if mode == 'new' else '编辑作业' }}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">{{ '新建作业' if mode == 'new' else '编辑：' ~ assignment.title }}</h1>
+
+<form method="post" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+          <div class="mb-3">
+            <label class="form-label" for="title">作业标题 <span class="text-danger">*</span></label>
+            <input class="form-control" id="title" name="title" maxlength="100" value="{{ values.title }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="description">作业说明</label>
+            <textarea class="form-control" id="description" name="description" rows="5" maxlength="5000" placeholder="提交要求、评分说明等">{{ values.description }}</textarea>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="deadline">截止时间</label>
+              <input class="form-control" type="datetime-local" id="deadline" name="deadline" value="{{ values.deadline }}">
+              <div class="form-text">留空表示不设截止时间。</div>
+            </div>
+            <div class="col-md-6 d-flex align-items-center">
+              <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" id="allow_late" name="allow_late" {{ 'checked' if values.allow_late }}>
+                <label class="form-check-label" for="allow_late">允许迟交（记录标记，不拒绝）</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">文件要求</div>
+        <div class="card-body p-4">
+          <label class="form-label">允许的扩展名 <span class="text-danger">*</span></label>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            {% for ext in allowed_exts %}
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input" type="checkbox" name="allowed_exts" value="{{ ext }}" id="ext_{{ ext }}" {{ 'checked' if ext in selected_exts }}>
+              <label class="form-check-label small" for="ext_{{ ext }}">.{{ ext }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="max_size_mb">单文件上限（MB）</label>
+              <input class="form-control" type="number" id="max_size_mb" name="max_size_mb" min="1" max="25" value="{{ values.max_size_mb }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="max_files">文件数量上限</label>
+              <input class="form-control" type="number" id="max_files" name="max_files" min="1" max="5" value="{{ values.max_files }}">
+              <div class="form-text">多文件时命名模板必须包含 {index}。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">命名与归档</div>
+        <div class="card-body p-4">
+          <div class="mb-3">
+            <label class="form-label" for="naming_template">命名模板 <span class="text-danger">*</span></label>
+            <input class="form-control font-monospace" id="naming_template" name="naming_template" maxlength="200" value="{{ values.naming_template }}" required>
+            <div class="form-text">
+              可用占位符：
+              {% for token in ['{class}','{class_code}','{student_no}','{name}','{assignment}','{date}','{version}','{index}'] %}
+                <code class="me-1">{{ token }}</code>
+              {% endfor %}
+              <br>必须包含 <code>{student_no}</code>。
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="folder_name">保存文件夹 <span class="text-danger">*</span></label>
+            <input class="form-control" id="folder_name" name="folder_name" maxlength="50" value="{{ values.folder_name }}" placeholder="如 课程设计">
+            <div class="form-text">磁盘结构：uploads/&lt;班级代码&gt;/&lt;该文件夹&gt;/&lt;最终文件名&gt;</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">命名预览</div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead class="table-light"><tr><th>学生</th><th>最终文件名</th></tr></thead>
+            <tbody>
+              {% for p in previews %}
+              <tr>
+                <td class="small">{{ p.student.student_no }}<br><span class="text-body-secondary">{{ p.student.name }}</span></td>
+                <td class="small font-monospace">
+                  {% if p.error %}<span class="text-danger">{{ p.error }}</span>{% else %}{{ p.name }}{% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="2" class="small text-body-secondary">班级暂无学生，导入学生后可预览。</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    {% if mode == 'new' %}
+      <button class="btn btn-primary" type="submit" name="action" value="publish"><i class="bi bi-send me-1"></i>保存并发布</button>
+      <button class="btn btn-outline-secondary" type="submit" name="action" value="draft">保存为草稿</button>
+    {% else %}
+      <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>保存修改</button>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('teacher.assignment_detail', assignment_id=assignment.id) if mode == 'edit' else url_for('teacher.class_detail', class_id=course_class.id) }}">取消</a>
+  </div>
+</form>
+{% endblock %}
