@@ -15,7 +15,10 @@
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="{{ url_for('auth.index') }}">
       <span class="brand-logo"><img src="{{ url_for('static', filename='img/school-logo.png') }}" alt="北京工商大学校徽"></span>
-      <span>作业通 <span class="text-white-50 small">HomeworkHub</span></span>
+      <span>
+        <span class="brand-school">北京工商大学</span>
+        <span class="brand-product">作业通 · <span class="en">HomeworkHub</span></span>
+      </span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain" aria-controls="navMain" aria-expanded="false" aria-label="切换导航">
       <span class="navbar-toggler-icon"></span>
@@ -70,12 +73,14 @@
   {% block content %}{% endblock %}
 </main>
 
-<footer class="text-center text-body-secondary small py-4">
-  <div class="d-flex align-items-center justify-content-center gap-2 mb-1">
-    <img src="{{ url_for('static', filename='img/school-logo.png') }}" alt="北京工商大学校徽" class="footer-logo">
-    <span>北京工商大学</span>
+<footer class="footer-bar mt-auto">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="footer-brand">
+      <img src="{{ url_for('static', filename='img/school-logo.png') }}" alt="北京工商大学校徽" class="footer-logo">
+      <span><span class="footer-school">北京工商大学</span> · 作业通 HomeworkHub</span>
+    </div>
+    <div class="footer-meta">金融工程课程设计 · {{ current_year }}</div>
   </div>
-  作业通 HomeworkHub · 金融工程课程设计 · {{ current_year }}
 </footer>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>

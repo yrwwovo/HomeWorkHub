@@ -1,43 +1,52 @@
 {% extends "base.html" %}
-{% block title %}登录 · 作业通{% endblock %}
+{% block title %}用户登录 · 作业通{% endblock %}
 {% block content %}
-<div class="row justify-content-center align-items-center" style="min-height: 68vh;">
-  <div class="col-md-6 col-lg-5">
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-4 p-lg-5">
-        <div class="text-center mb-4">
-          <img src="{{ url_for('static', filename='img/school-logo.png') }}" alt="北京工商大学校徽" class="login-logo mb-2">
-          <h1 class="h4 mt-1 mb-1">作业通 HomeworkHub</h1>
-          <p class="text-body-secondary small mb-0">课程作业提交与归档平台</p>
+<div class="login-wrap">
+  <div class="login-card">
+    <aside class="login-aside">
+      <img src="{{ url_for('static', filename='img/school-logo-white.png') }}" alt="北京工商大学校徽" class="aside-logo">
+      <div class="aside-school">北京工商大学</div>
+      <div class="aside-school-en">BEIJING TECHNOLOGY AND BUSINESS UNIVERSITY</div>
+      <div class="aside-rule"></div>
+      <div class="aside-title">作业通 HomeworkHub</div>
+      <div class="aside-sub">课程作业提交与核验平台</div>
+      <ul>
+        <li><i class="bi bi-check2"></i><span>提交即得回执：编号、版本、最终文件名与 SHA-256</span></li>
+        <li><i class="bi bi-check2"></i><span>教师按增量下载，每次下载都有台账</span></li>
+        <li><i class="bi bi-check2"></i><span>关键操作留痕，出现问题可追溯到人</span></li>
+      </ul>
+    </aside>
+
+    <section class="login-panel">
+      <h1>用户登录</h1>
+      <p class="login-sub">请使用教师工号或学号登录系统</p>
+      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label" for="username">用户名 / 学号</label>
+          <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
         </div>
-        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div class="mb-3">
-            <label class="form-label" for="username">用户名 / 学号</label>
-            <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
-          </div>
-          <div class="mb-3">
-            <label class="form-label" for="password">密码</label>
-            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
-          </div>
-          <div class="form-check mb-3">
-            <input class="form-check-input" type="checkbox" id="remember" name="remember">
-            <label class="form-check-label small" for="remember">记住我（7 天）</label>
-          </div>
-          <button class="btn btn-primary w-100" type="submit">
-            <i class="bi bi-box-arrow-in-right me-1"></i>登录
-          </button>
-        </form>
-        <hr class="my-4">
-        <p class="small text-body-secondary mb-2">
-          第一次使用、还没有密码？<a href="{{ url_for('auth.activate') }}">用学号和姓名设置初始密码</a>。
-        </p>
-        <p class="small text-body-secondary mb-0">
-          学生账号由任课教师导入；若已收到临时密码，首次登录须修改密码。
-          忘记密码请联系任课教师或管理员重置。
-        </p>
+        <div class="mb-3">
+          <label class="form-label" for="password">密码</label>
+          <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="remember" name="remember">
+          <label class="form-check-label small" for="remember">记住我（7 天）</label>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">
+          <i class="bi bi-box-arrow-in-right me-1"></i>登录
+        </button>
+      </form>
+      <div class="login-note">
+        <div class="mb-1">
+          第一次使用、还没有密码？<a href="{{ url_for('auth.activate') }}">用学号和姓名设置初始密码</a>
+        </div>
+        <div>
+          学生账号由任课教师导入；若已收到临时密码，首次登录须修改密码。忘记密码请联系任课教师或管理员重置。
+        </div>
       </div>
-    </div>
+    </section>
   </div>
 </div>
 {% endblock %}
