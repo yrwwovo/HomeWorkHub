@@ -162,10 +162,13 @@ def slide_cover(prs):
         x = 0.95 + i * 3.35
         textbox(s, x, 5.55, 3.1, 0.5, big, size=30, bold=True, color=WHITE)
         textbox(s, x, 6.05, 3.1, 0.3, label, size=10.5, color=RGBColor(0x9F, 0xB1, 0xC4))
-    textbox(s, 0.95, 6.72, 6.0, 0.3, "2026 年 12 月　|　Python 3.12 · Flask 3 · SQLite", size=10.5,
+    textbox(s, 0.95, 6.72, 9.5, 0.3, "2026 年 12 月　|　个人独立完成　|　Python 3.12 · Flask 3 · SQLite", size=10.5,
             color=RGBColor(0x8F, 0xA3, 0xB8))
-    textbox(s, 10.6, 0.55, 2.2, 0.4, "HW", size=18, bold=True, color=RGBColor(0x3A, 0x55, 0x74),
-            align=PP_ALIGN.RIGHT)
+    textbox(s, 9.35, 0.5, 3.2, 0.3, "贾子轩", size=12, bold=True, color=WHITE, align=PP_ALIGN.RIGHT)
+    textbox(s, 9.35, 0.82, 3.2, 0.28, "2406100409 · 软件242", size=9.5,
+            color=RGBColor(0x9F, 0xB1, 0xC4), align=PP_ALIGN.RIGHT)
+    textbox(s, 9.35, 1.1, 3.2, 0.28, "指导教师：陈红倩", size=9.5,
+            color=RGBColor(0x9F, 0xB1, 0xC4), align=PP_ALIGN.RIGHT)
     return s
 
 
