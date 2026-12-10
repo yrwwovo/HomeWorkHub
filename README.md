@@ -55,7 +55,7 @@ app/
 ├── services/          naming / storage / imports / exports / audit / security
 ├── templates/         Jinja2 模板（bootstrap 布局）
 └── static/            app.css / app.js / vendor
-tests/                 47 个 pytest 用例
+tests/                 57 个 pytest 用例
 docs/                  架构说明、验收清单、测试报告、演示脚本、AI 记录、实验报告与答辩 PPT
 demo_files/            演示用名单 xlsx、示例 PDF/ZIP、错误文件 .exe
 tools/                 生成演示文件、实验报告 docx、答辩 PPT 的脚本
@@ -96,10 +96,10 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 ## 测试
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q   # 47 passed
+.\.venv\Scripts\python.exe -m pytest -q   # 57 passed
 ```
 
-覆盖：命名模板渲染与安全校验、文件存储（哈希/冲突/回收站/路径逃逸）、登录与角色守卫、失败锁定、首登改密、学生自助激活、提交版本与回执、迟交判定、撤回、ZIP 全量/增量下载与台账、学生下载核对、名单导入（成功/表头错误/行校验）、管理员权限与审计、三类 Excel 导出。
+覆盖：命名模板渲染与安全校验、文件存储（哈希/冲突/回收站/路径逃逸）、登录与角色守卫、失败锁定、首登改密、学生自助激活、提交版本与回执、迟交判定、撤回、ZIP 全量/增量下载与台账、学生下载核对、名单导入（成功/表头错误/行校验）、管理员权限与审计、三类 Excel 导出；以及归档班级隔离、非法日期拒绝、XFF/可信代理、全局 IP 限流、上传上限启动校验、WAL、回执 JSON、manifest 核对。
 
 ## 关键设计
 
@@ -110,22 +110,40 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 - **软删除**：撤回只改状态并移文件到 `instance/trash/yyyy-mm/`，台账与审计仍可追溯。
 - **审计不落空**：关键动作统一走 `audit.log_action`，记录操作人、角色、目标、IP、UA、细节 JSON。
 
+## 并发与可靠性（本轮加固）
+
+- SQLite 使用 **WAL + busy_timeout=5000ms + synchronous=NORMAL**，`flask db-info` 可直接查看实际生效的 PRAGMA。
+- 本机基准（8 线程 × 60 次短事务，单机单盘，仅用于同机对比）：
+
+  | 模式 | commit/s | p50 | p95 | 冲突 |
+  | --- | ---: | ---: | ---: | ---: |
+  | WAL + NORMAL | 2615 | 0.05 ms | 0.13 ms | 0 |
+  | WAL + FULL | 1567 | 0.35 ms | 0.60 ms | 0 |
+  | DELETE + FULL | 347 | 2.21 ms | 3.15 ms | 0 |
+
+  WAL+FULL 约为 DELETE+FULL 的 **4.5 倍**；文件落盘（5MB × 18，fsync）约 **1455 MB/s**。
+  完整方法与机器信息见 `docs/答辩数据.md`，不要把本机数字外推为生产结论。
+- 上传：单文件 ≤25MB、一次 1–5 个，请求体总上限 127MB（启动时校验，配小会拒绝启动），避免“单文件放行、总量打爆内存”。
+- 登录：同时有“用户名+IP”与“来源 IP”两级滑动窗口，内存计数只对当前进程有效，多 worker 需换 Redis。
+
 ## 已知限制与取舍
 
 - 数据库用 `flask init-db` + `db.create_all()` 建表，**未引入 Alembic/Flask-Migrate**（单人课程项目，改表结构需手动处理）。
-- SQLite 单机部署，未做多实例并发压测；登录失败计数保存在进程内存，多 worker 下各自计数（waitress 默认单进程即可）。
-- 大文件走 Flask 请求体（默认上限 25MB），未接对象存储/分片上传。
+- SQLite 仍是单机单写者，压测只证明本机 WAL 相对 DELETE 的差距，不等于多实例/多盘生产容量。
+- 大文件走 Flask 请求体（单文件 25MB、最多 5 个），未接对象存储/分片上传，断点续传不支持。
 - 邮件通知、在线批阅打分、学生互评不在本期范围。
 
 ## 文档
 
 - `docs/architecture.md`：模块划分、数据模型、提交流程、命名与下载逻辑
 - `docs/test-checklist.md`：手工验收清单（按角色逐条可勾选）
-- `docs/测试报告.md`：47 个用例、安全检查、手工验收、缺陷记录
-- `docs/演示脚本.md`：8 分钟答辩演示时间轴与台词、故障预案
+- `docs/测试报告.md`：57 个用例、安全检查、手工验收、缺陷记录
+- `docs/演示脚本.md`：答辩演示时间轴与台词、故障预案
+- `docs/演示流程.md`：本轮加固功能（回执、manifest 核对、归档隔离）的演示顺序
+- `docs/答辩数据.md`：WAL/落盘基准的机器信息、方法、结果与不可外推的边界
 - `docs/需求追溯矩阵.md`：需求 → 实现 → 验证的对应关系
 - `docs/AI使用记录.md`：提示词记录、采纳/修改/否定判断
-- `docs/实验报告_作业通HomeworkHub.docx`：课程设计实验报告（26 页，含测试与验收记录）
+- `docs/实验报告_作业通HomeworkHub.docx`：课程设计实验报告（28 页，含测试、基准与验收记录）
 - `docs/实验报告_作业通HomeworkHub.pdf`：实验报告 PDF 导出（排版核对用）
 - `docs/答辩PPT_作业通HomeworkHub.pptx`：14 页答辩 PPT
 - `demo_files/README.md`：演示文件与演示顺序

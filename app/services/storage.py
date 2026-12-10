@@ -2,10 +2,11 @@
 import hashlib
 import os
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 from flask import current_app
+
+from ..utils import now_local
 
 
 class StorageError(Exception):
@@ -131,7 +132,7 @@ def move_to_trash(relative_path: str) -> str | None:
     src = absolute_path(relative_path)
     if not src.exists():
         return None
-    month = datetime.now().strftime("%Y-%m")
+    month = now_local().strftime("%Y-%m")
     dest_dir = trash_root() / month
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"{uuid.uuid4().hex}_{src.name}"

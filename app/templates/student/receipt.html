@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}提交回执 · 作业通{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 mb-1">提交回执</h1>
+    <p class="text-body-secondary small mb-0">回执编号 {{ payload.receipt_no }} · 可单独打印或保存为 PDF</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('student.assignment_detail', assignment_id=assignment.id) }}">返回作业</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('student.receipt', submission_id=submission.id, format='json') }}"><i class="bi bi-braces me-1"></i>JSON</a>
+    <button class="btn btn-primary btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>打印 / 存为 PDF</button>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm receipt-sheet">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+      <div>
+        <div class="receipt-school">北京工商大学</div>
+        <div class="h5 mb-0 mt-1">作业通 HomeworkHub · 提交回执</div>
+      </div>
+      <div class="text-end">
+        <div class="receipt-no">{{ payload.receipt_no }}</div>
+        <div class="small text-body-secondary mt-1">{{ payload.submitted_at }}（Asia/Shanghai）</div>
+      </div>
+    </div>
+
+    <table class="table table-sm align-middle mb-3">
+      <tbody>
+        <tr><th class="text-body-secondary fw-normal" style="width: 7rem;">课程 / 班级</th><td>{{ payload.course }}</td></tr>
+        <tr><th class="text-body-secondary fw-normal">作业</th><td>{{ payload.assignment }}</td></tr>
+        <tr><th class="text-body-secondary fw-normal">学生</th><td>{{ payload.name }} · {{ payload.student_no }}</td></tr>
+        <tr><th class="text-body-secondary fw-normal">版本</th><td>v{{ payload.version }}{% if payload.late %} <span class="badge text-bg-warning ms-1">迟交</span>{% endif %}</td></tr>
+      </tbody>
+    </table>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>最终文件名</th><th class="text-end">大小</th><th>SHA-256</th></tr></thead>
+        <tbody>
+          {% for f in files %}
+          <tr>
+            <td class="small text-break">{{ f.stored_name }}</td>
+            <td class="small text-end text-nowrap">{{ f.size_bytes|filesize }}</td>
+            <td class="small font-monospace text-break">{{ f.sha256 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <p class="small text-body-secondary mb-0">
+      本回执中的文件名、大小与 SHA-256 与磁盘文件、教师下载的 manifest.csv 同源。
+      需要核对时，请重新下载文件并计算 SHA-256 比对；两者一致即说明文件未被改动。
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<style>
+  .receipt-sheet { max-width: 860px; margin: 0 auto; }
+  .receipt-school { font-size: 0.85rem; letter-spacing: 0.18em; color: #7a8898; }
+  .receipt-no { font-family: var(--bs-font-monospace); font-size: 1.05rem; font-weight: 600; color: #123a63; }
+  @media print {
+    .navbar, .footer-bar, .btn, .alert { display: none !important; }
+    body { background: #fff !important; }
+    main.container { max-width: none; padding: 0 !important; }
+    .receipt-sheet { border: 0 !important; box-shadow: none !important; max-width: none; }
+  }
+</style>
+{% endblock %}

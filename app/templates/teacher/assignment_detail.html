@@ -65,6 +65,14 @@
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.export_submissions', assignment_id=assignment.id) }}"><i class="bi bi-file-earmark-excel me-1"></i>导出提交记录</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.export_missing', assignment_id=assignment.id) }}"><i class="bi bi-file-earmark-x me-1"></i>导出未交名单</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.download_logs', assignment_id=assignment.id) }}"><i class="bi bi-journal-text me-1"></i>下载台账</a>
+    <form class="w-100 d-flex flex-wrap align-items-center gap-2 border-top pt-2 mt-1"
+          method="post" action="{{ url_for('teacher.download_manifest', assignment_id=assignment.id) }}"
+          enctype="multipart/form-data">
+      <label class="small text-body-secondary mb-0" for="manifest">按清单核对：</label>
+      <input class="form-control form-control-sm" id="manifest" name="manifest" type="file" accept=".csv" required style="max-width: 16rem;">
+      <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-shield-check me-1"></i>只打包清单外的提交</button>
+      <span class="small text-body-secondary">上传上次下载的 manifest.csv，按 SHA-256 跳过已经拿过的文件</span>
+    </form>
   </div>
 </div>
 

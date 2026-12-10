@@ -8,6 +8,7 @@ from flask_login import current_user
 from ..extensions import db
 from ..models import AuditLog
 from ..utils import utcnow
+from .network import get_client_ip
 
 ACTION_LABELS = {
     "LOGIN_SUCCESS": "登录成功",
@@ -49,10 +50,8 @@ def log_action(
     ip = None
     ua = None
     if has_request_context():
-        ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+        ip = get_client_ip()
         ua = (request.user_agent.string or "")[:255] if request.user_agent else None
-        if ip and "," in ip:
-            ip = ip.split(",")[0].strip()
 
     if actor is None:
         try:

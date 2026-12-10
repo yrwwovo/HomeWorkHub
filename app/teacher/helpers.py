@@ -53,17 +53,27 @@ def effective_submissions(assignment: Assignment) -> dict[int, Submission]:
     return latest
 
 
-def stats_for(assignment: Assignment) -> dict:
-    total = len(students_of(assignment.course_class))
+def progress_for(assignment: Assignment, students: list[Student] | None = None) -> dict:
+    """提交进度 + 未交名单，供班级详情/作业列表复用。"""
+    students = list(students) if students is not None else students_of(assignment.course_class)
     latest = effective_submissions(assignment)
+    missing = [s for s in students if s.id not in latest]
     late = sum(1 for s in latest.values() if s.is_late)
+    total = len(students)
     return {
         "total": total,
         "submitted": len(latest),
-        "missing": max(total - len(latest), 0),
+        "missing": len(missing),
         "late": late,
         "rate": round(len(latest) * 100 / total) if total else 0,
+        "missing_students": missing,
     }
+
+
+def stats_for(assignment: Assignment) -> dict:
+    progress = progress_for(assignment)
+    progress.pop("missing_students", None)
+    return progress
 
 
 def open_assignments_for(teacher_id: int) -> list[Assignment]:

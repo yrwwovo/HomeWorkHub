@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import Flask, render_template, request, session
 from flask_login import current_user, logout_user
+from sqlalchemy import event
 
 from .config import Config
 from .extensions import csrf, db, login_manager
@@ -22,8 +23,10 @@ def create_app(config_object=None, **overrides) -> Flask:
     if overrides:
         app.config.update(overrides)
 
+    _validate_config(app)
     _prepare_directories(app)
     _init_extensions(app)
+    _configure_sqlite(app)
     _register_blueprints(app)
     _register_hooks(app)
     _register_template_helpers(app)
@@ -33,6 +36,48 @@ def create_app(config_object=None, **overrides) -> Flask:
 
     register_cli(app)
     return app
+
+
+def _validate_config(app: Flask) -> None:
+    """启动即失败，不把配置错误留到第一个多文件作业上传时才暴露。"""
+    ceiling = (
+        int(app.config["MAX_FILES_CEILING"]) * int(app.config["MAX_SIZE_CEILING_MB"])
+        + int(app.config["MAX_CONTENT_OVERHEAD_MB"])
+    ) * 1024 * 1024
+    if int(app.config["MAX_CONTENT_LENGTH"]) < ceiling:
+        actual = int(app.config["MAX_CONTENT_LENGTH"]) / (1024 * 1024)
+        raise RuntimeError(
+            "MAX_CONTENT_LENGTH 配置过小："
+            f"当前 {actual:.1f} MB，但单文件上限 {app.config['MAX_SIZE_CEILING_MB']} MB × "
+            f"最多 {app.config['MAX_FILES_CEILING']} 个文件至少需要 {ceiling // (1024 * 1024)} MB。"
+        )
+
+
+def _configure_sqlite(app: Flask) -> None:
+    """给文件型 SQLite 打开 WAL 与 busy_timeout；内存库跳过。"""
+    if not app.config.get("SQLITE_TUNING"):
+        return
+    uri = str(app.config.get("SQLALCHEMY_DATABASE_URI") or "")
+    if not uri.startswith("sqlite") or uri in {"sqlite://", "sqlite:///:memory:"}:
+        return
+    sync = str(app.config.get("SQLITE_SYNCHRONOUS", "NORMAL")).upper()
+    if sync not in {"OFF", "NORMAL", "FULL", "EXTRA"}:
+        sync = "NORMAL"
+    timeout_ms = int(app.config.get("SQLITE_BUSY_TIMEOUT_MS", 5000))
+
+    with app.app_context():
+        engine = db.engine
+
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                if app.config.get("SQLITE_WAL"):
+                    cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute(f"PRAGMA busy_timeout={timeout_ms}")
+                cursor.execute(f"PRAGMA synchronous={sync}")
+            finally:
+                cursor.close()
 
 
 def _prepare_directories(app: Flask) -> None:
@@ -150,7 +195,15 @@ def _register_error_handlers(app: Flask) -> None:
     @app.errorhandler(413)
     def too_large(_e):
         limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
-        return _render(413, "文件太大", f"本次请求超过服务器上限（{limit_mb} MB），请压缩后重试。")
+        size_mb = app.config["MAX_SIZE_CEILING_MB"]
+        files = app.config["MAX_FILES_CEILING"]
+        return _render(
+            413,
+            "文件太大",
+            f"本次上传总大小超过服务器上限（{limit_mb} MB）。"
+            f"单文件上限 {size_mb} MB、一次最多 {files} 个文件；"
+            "请减少文件数量，或压缩后分次提交。",
+        )
 
     @app.errorhandler(500)
     def server_error(e):

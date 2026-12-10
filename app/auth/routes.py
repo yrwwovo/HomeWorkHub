@@ -5,6 +5,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from ..extensions import db
 from ..models import User
 from ..services import audit, security
+from ..services.network import get_client_ip
 from ..utils import utcnow
 from . import auth_bp
 
@@ -52,8 +53,12 @@ def login():
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
         remember = request.form.get("remember") == "on"
-        key = security.throttle_key(username, request.remote_addr)
+        ip = get_client_ip()
+        key = security.throttle_key(username, ip)
 
+        if security.is_ip_locked(ip):
+            flash("该来源尝试次数过多，请稍后再试。", "danger")
+            return render_template("auth/login.html", username=username), 429
         if security.is_locked(key):
             flash("尝试次数过多，请等待 15 分钟后再试。", "danger")
             return render_template("auth/login.html", username=username), 429
@@ -65,6 +70,7 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user is None or not user.has_password() or not user.check_password(password):
             security.record_failure(key)
+            security.record_ip_failure(ip)
             _record_login_failure(username, "user_not_found" if user is None else "bad_password")
             flash("用户名或密码错误。", "danger")
             return render_template("auth/login.html", username=username), 401
@@ -112,7 +118,11 @@ def activate():
         name = (request.form.get("name") or "").strip()
         password = request.form.get("password") or ""
         confirm = request.form.get("confirm_password") or ""
-        key = security.throttle_key(f"activate:{username}", request.remote_addr)
+        ip = get_client_ip()
+        key = security.throttle_key(f"activate:{username}", ip)
+        if security.is_ip_locked(ip):
+            flash("该来源尝试次数过多，请稍后再试。", "danger")
+            return render_template("auth/activate.html", username=username, name=name), 429
         if security.is_locked(key):
             flash("尝试次数过多，请等待 15 分钟后再试。", "danger")
             return render_template("auth/activate.html", username=username, name=name), 429
@@ -122,6 +132,7 @@ def activate():
         student = user.student if user else None
         if user is None or user.role != "student" or student is None or student.name != name:
             security.record_failure(key)
+            security.record_ip_failure(ip)
             flash("学号与姓名不匹配，或该账号不存在。", "danger")
             return render_template("auth/activate.html", username=username, name=name), 400
         if user.has_password():

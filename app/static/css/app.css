@@ -343,6 +343,19 @@ code {
   opacity: 1 !important;
 }
 
+.progress {
+  background: #e9eef5;
+  border-radius: 2px;
+}
+
+.progress-bar {
+  background: var(--hh-navy);
+}
+
+.table code {
+  color: #123a63;
+}
+
 footer.hh-footer,
 .footer-bar {
   background: #fff;

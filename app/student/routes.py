@@ -1,7 +1,7 @@
 """学生端：查看作业、提交、撤回、历史版本。"""
 import hashlib
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..extensions import db
@@ -12,6 +12,7 @@ from ..models import (
     SUBMISSION_DELETED,
     SUBMISSION_SUBMITTED,
     Assignment,
+    CourseClass,
     Submission,
     SubmissionFile,
 )
@@ -32,9 +33,11 @@ def _visible_assignments(student):
     if not class_ids:
         return []
     return (
-        Assignment.query.filter(
+        Assignment.query.join(CourseClass, Assignment.class_id == CourseClass.id)
+        .filter(
             Assignment.class_id.in_(class_ids),
             Assignment.status.in_([ASSIGNMENT_PUBLISHED, ASSIGNMENT_CLOSED]),
+            CourseClass.is_archived.is_(False),
         )
         .order_by(Assignment.deadline.is_(None), Assignment.deadline, Assignment.created_at.desc())
         .all()
@@ -94,6 +97,8 @@ def _assignment_for_student(assignment_id: int):
         abort(404)
     if assignment.class_id not in student.class_ids():
         abort(404)
+    if assignment.course_class.is_archived:
+        abort(404)
     return student, assignment
 
 
@@ -121,6 +126,47 @@ def assignment_detail(assignment_id: int):
         submission=submission,
         history=history,
         preview=preview,
+    )
+
+
+@student_bp.route("/submissions/<int:submission_id>/receipt")
+@student_required
+def receipt(submission_id: int):
+    """可打印回执 / JSON，与详情页、manifest 同源。"""
+    student = _student_or_403()
+    submission = db.session.get(Submission, submission_id)
+    if submission is None or submission.student_id != student.id:
+        abort(404)
+    assignment = submission.assignment
+    files = [
+        {
+            "original_name": f.original_name,
+            "stored_name": f.stored_name,
+            "size_bytes": f.size_bytes,
+            "sha256": f.sha256,
+        }
+        for f in submission.files
+    ]
+    payload = {
+        "receipt_no": f"SUB-{submission.id:06d}",
+        "assignment": assignment.title,
+        "course": assignment.course_class.name,
+        "student_no": student.student_no,
+        "name": student.name,
+        "version": submission.version,
+        "submitted_at": fmt_local(submission.submitted_at, "%Y-%m-%d %H:%M:%S"),
+        "late": submission.submitted_at > assignment.deadline if assignment.deadline else False,
+        "files": files,
+    }
+    if request.args.get("format") == "json":
+        return jsonify(payload)
+    return render_template(
+        "student/receipt.html",
+        submission=submission,
+        assignment=assignment,
+        student=student,
+        files=files,
+        payload=payload,
     )
 
 

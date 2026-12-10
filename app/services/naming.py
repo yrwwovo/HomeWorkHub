@@ -5,6 +5,8 @@
 import re
 from datetime import datetime
 
+from ..utils import now_local
+
 TOKENS = {
     "class",
     "class_code",
@@ -157,7 +159,7 @@ def preview_context(
         "name": name,
         "assignment": assignment,
         "version": version,
-        "date": (date or datetime.now()).strftime("%Y%m%d"),
+        "date": (date or now_local()).strftime("%Y%m%d"),
         "index": "01",
     }
 
@@ -171,6 +173,6 @@ def build_context(course_class, student, assignment, version: int, ext_index: in
         "name": student.name,
         "assignment": assignment.title if assignment is not None else "示例作业",
         "version": f"v{version}",
-        "date": datetime.now().strftime("%Y%m%d"),
+        "date": now_local().strftime("%Y%m%d"),
         "index": f"{ext_index:02d}",
     }

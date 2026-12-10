@@ -24,8 +24,17 @@ def to_utc(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=LOCAL_TZ).astimezone(timezone.utc).replace(tzinfo=None)
 
 
+def now_local() -> datetime:
+    """本地时区（naive），仅用于生成日期字符串，不用于入库。"""
+    return datetime.now(LOCAL_TZ).replace(tzinfo=None)
+
+
 def parse_local_datetime(value: str) -> datetime | None:
-    """解析 <input type=datetime-local> 的值（本地时间）。"""
+    """解析 <input type=datetime-local> 的值（本地时间）。
+
+    空值返回 None；格式非法抛 ValueError，由调用方转成表单错误，
+    避免“非法日期悄悄变成 None（永不到期）”。
+    """
     if not value:
         return None
     value = value.strip().replace("T", " ")
@@ -34,7 +43,7 @@ def parse_local_datetime(value: str) -> datetime | None:
             return datetime.strptime(value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError("日期时间格式不正确，请使用 YYYY-MM-DD HH:MM")
 
 
 def fmt_local(dt: datetime | None, fmt: str = "%Y-%m-%d %H:%M") -> str:

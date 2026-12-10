@@ -1,0 +1,88 @@
+{
+  "measured_at": "2026-12-10T19:53:44+08:00",
+  "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "sqlite": "3.49.1",
+    "cpu_count": 32,
+    "disk": "C:"
+  },
+  "workload": {
+    "db": "8 线程 × 60 次短事务（BEGIN IMMEDIATE + INSERT + COMMIT）",
+    "files": "6 线程 × 3 个 5MB 文件，边写边算 SHA-256 后 os.replace；cached 不 fsync，fsync 每文件落盘",
+    "caveat": "单机单盘、进程内线程，不是网络并发；数字仅用于同机对比 WAL/DELETE 与缓存/落盘差异。"
+  },
+  "db": {
+    "wal_normal": {
+      "journal_mode": "wal",
+      "synchronous": "NORMAL",
+      "writers": 8,
+      "attempted": 480,
+      "committed": 480,
+      "errors": 0,
+      "error_samples": [],
+      "elapsed_seconds": 0.184,
+      "throughput_per_second": 2615.0,
+      "p50_ms": 0.05,
+      "p95_ms": 0.13,
+      "p99_ms": 47.55,
+      "table_rows": 480
+    },
+    "wal_full": {
+      "journal_mode": "wal",
+      "synchronous": "FULL",
+      "writers": 8,
+      "attempted": 480,
+      "committed": 480,
+      "errors": 0,
+      "error_samples": [],
+      "elapsed_seconds": 0.306,
+      "throughput_per_second": 1567.1,
+      "p50_ms": 0.35,
+      "p95_ms": 0.6,
+      "p99_ms": 108.72,
+      "table_rows": 480
+    },
+    "delete_full": {
+      "journal_mode": "delete",
+      "synchronous": "FULL",
+      "writers": 8,
+      "attempted": 480,
+      "committed": 480,
+      "errors": 0,
+      "error_samples": [],
+      "elapsed_seconds": 1.383,
+      "throughput_per_second": 347.1,
+      "p50_ms": 2.21,
+      "p95_ms": 3.15,
+      "p99_ms": 490.76,
+      "table_rows": 480
+    }
+  },
+  "files": {
+    "cached": {
+      "threads": 6,
+      "files": 18,
+      "size_mb_per_file": 5,
+      "fsync": false,
+      "total_mb": 90,
+      "errors": 0,
+      "elapsed_seconds": 0.027,
+      "aggregate_mb_per_second": 3295.9,
+      "p50_ms": 8.2,
+      "p95_ms": 11.0
+    },
+    "fsync": {
+      "threads": 6,
+      "files": 18,
+      "size_mb_per_file": 5,
+      "fsync": true,
+      "total_mb": 90,
+      "errors": 0,
+      "elapsed_seconds": 0.062,
+      "aggregate_mb_per_second": 1455.1,
+      "p50_ms": 19.5,
+      "p95_ms": 25.1
+    }
+  }
+}

@@ -13,6 +13,7 @@ _WHITESPACE = re.compile(r"\s")
 
 # 进程内失败计数：单机课程项目足够；多进程部署时可换 Redis/数据库
 _failures: dict[str, list[float]] = {}
+_ip_failures: dict[str, list[float]] = {}
 
 
 def validate_password(password: str, student_no: str | None = None, name: str | None = None) -> list[str]:
@@ -77,6 +78,36 @@ def reset_failures(key: str) -> None:
     _failures.pop(key, None)
 
 
+def ip_key(ip: str | None) -> str:
+    return f"ip|{ip or '-'}"
+
+
+def _ip_window_seconds() -> int:
+    return int(current_app.config.get("LOGIN_IP_WINDOW_MINUTES", 5)) * 60
+
+
+def _ip_max_failures() -> int:
+    return int(current_app.config.get("LOGIN_IP_MAX_FAILURES", 30))
+
+
+def is_ip_locked(ip: str | None) -> bool:
+    """同一来源 IP 在窗口内的总失败数是否超限（换用户名也挡）。"""
+    now = time.time()
+    key = ip_key(ip)
+    stamps = [t for t in _ip_failures.get(key, []) if now - t < _ip_window_seconds()]
+    _ip_failures[key] = stamps
+    return len(stamps) >= _ip_max_failures()
+
+
+def record_ip_failure(ip: str | None) -> None:
+    now = time.time()
+    key = ip_key(ip)
+    stamps = [t for t in _ip_failures.get(key, []) if now - t < _ip_window_seconds()]
+    stamps.append(now)
+    _ip_failures[key] = stamps
+
+
 def clear_all() -> None:
     """测试用。"""
     _failures.clear()
+    _ip_failures.clear()

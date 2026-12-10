@@ -4,6 +4,7 @@ from datetime import timedelta
 import click
 from flask import current_app
 from flask.cli import with_appcontext
+from sqlalchemy import text
 
 from .extensions import db
 from .models import (
@@ -27,6 +28,17 @@ def register_cli(app) -> None:
     app.cli.add_command(init_db)
     app.cli.add_command(seed_demo)
     app.cli.add_command(create_teacher)
+    app.cli.add_command(db_info)
+
+
+@click.command("db-info")
+@with_appcontext
+def db_info() -> None:
+    """打印 SQLite 实际生效的 journal_mode / busy_timeout / synchronous。"""
+    mode = db.session.execute(text("PRAGMA journal_mode")).scalar()
+    timeout = db.session.execute(text("PRAGMA busy_timeout")).scalar()
+    sync = db.session.execute(text("PRAGMA synchronous")).scalar()
+    click.echo(f"journal_mode={mode} busy_timeout={timeout} synchronous={sync}")
 
 
 @click.command("init-db")

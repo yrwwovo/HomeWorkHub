@@ -157,7 +157,7 @@ def slide_cover(prs):
     textbox(s, 0.95, 4.1, 9.0, 0.9,
             "回执证明提交成功　·　台账记录谁下载过　·　模板统一文件命名",
             size=13.5, color=RGBColor(0xAE, 0xBE, 0xCF))
-    for i, (big, label) in enumerate([("3", "角色：教师 / 学生 / 管理员"), ("47", "pytest 用例全部通过"),
+    for i, (big, label) in enumerate([("3", "角色：教师 / 学生 / 管理员"), ("57", "pytest 用例全部通过"),
                                       ("3", "痛点各有对应机制")]):
         x = 0.95 + i * 3.35
         textbox(s, x, 5.55, 3.1, 0.5, big, size=30, bold=True, color=WHITE)
@@ -604,7 +604,7 @@ def slide_end(prs):
     items = [
         ("文件类型", "仅扩展名白名单，无魔数检测", "加 magic 校验与病毒扫描"),
         ("限流", "进程内计数，多 worker 不共享", "Redis 共享计数"),
-        ("数据库", "SQLite 单机，未做并发压测", "PostgreSQL + Alembic"),
+        ("数据库", "SQLite 单机；已做 8 线程本机基准，未做网络多用户压测", "PostgreSQL + Alembic"),
         ("部署", "本机 waitress，无 HTTPS", "Nginx + HTTPS + 备份"),
     ]
     for i, (title, now, next_) in enumerate(items):
@@ -616,7 +616,7 @@ def slide_end(prs):
         textbox(s, x + 0.25, y + 0.46, 4.75, 0.35, "现状：" + now, size=9, color=RGBColor(0xB8, 0xC7, 0xD6))
         textbox(s, x + 0.25, y + 0.82, 4.75, 0.35, "下一步：" + next_, size=9, color=RGBColor(0xE8, 0xB4, 0x9A))
     textbox(s, 0.95, 5.5, 10.0, 0.4, "谢谢，欢迎提问。", size=24, bold=True, color=WHITE)
-    textbox(s, 0.95, 6.02, 10.0, 0.3, "作业通 HomeworkHub　·　教师 / 学生 / 管理员　·　47 个用例全部通过", size=10.5,
+    textbox(s, 0.95, 6.02, 10.0, 0.3, "作业通 HomeworkHub　·　教师 / 学生 / 管理员　·　57 个用例全部通过", size=10.5,
             color=RGBColor(0x9F, 0xB1, 0xC4))
     return s
 

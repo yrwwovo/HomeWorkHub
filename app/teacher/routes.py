@@ -1,4 +1,6 @@
 """教师端：班级、学生导入、作业、下载与导出。"""
+import csv
+import io
 import uuid
 from datetime import datetime, timedelta
 
@@ -39,6 +41,7 @@ from .helpers import (
     open_assignments_for,
     owned_assignment_or_404,
     owned_class_or_404,
+    progress_for,
     stats_for,
     students_of,
 )
@@ -183,7 +186,9 @@ def class_detail(class_id: int):
         .order_by(Assignment.created_at.desc())
         .all()
     )
-    assignment_rows = [{"assignment": a, "stats": stats_for(a)} for a in assignments]
+    assignment_rows = [
+        {"assignment": a, "stats": progress_for(a, students)} for a in assignments
+    ]
     recent_imports = (
         ImportBatch.query.filter_by(class_id=course_class.id)
         .order_by(ImportBatch.created_at.desc())
@@ -449,17 +454,19 @@ def _read_assignment_form(course_class: CourseClass) -> tuple[dict, list, list]:
     if len(values["description"]) > 5000:
         errors.append("作业说明过长（最多 5000 字）")
 
+    max_size_ceiling = int(current_app.config["MAX_SIZE_CEILING_MB"])
+    max_files_ceiling = int(current_app.config["MAX_FILES_CEILING"])
     try:
         values["max_size_mb"] = int(values["max_size_mb"])
-        if not 1 <= values["max_size_mb"] <= 25:
-            errors.append("单文件大小需在 1–25 MB 之间")
+        if not 1 <= values["max_size_mb"] <= max_size_ceiling:
+            errors.append(f"单文件大小需在 1–{max_size_ceiling} MB 之间")
     except ValueError:
         errors.append("单文件大小必须是整数")
 
     try:
         values["max_files"] = int(values["max_files"])
-        if not 1 <= values["max_files"] <= 5:
-            errors.append("文件数量需在 1–5 个之间")
+        if not 1 <= values["max_files"] <= max_files_ceiling:
+            errors.append(f"文件数量需在 1–{max_files_ceiling} 个之间")
     except ValueError:
         errors.append("文件数量必须是整数")
 
@@ -481,8 +488,8 @@ def _read_assignment_form(course_class: CourseClass) -> tuple[dict, list, list]:
     if values["deadline"]:
         try:
             deadline = parse_local_datetime(values["deadline"])
-        except ValueError:
-            errors.append("截止时间格式不正确")
+        except ValueError as exc:
+            errors.append(str(exc))
     values["deadline_dt"] = deadline
 
     return values, selected_exts, errors
@@ -815,6 +822,85 @@ def download_zip(assignment_id: int):
     stamp = utcnow().strftime("%Y%m%d%H%M")
     label = "new" if since is not None else "all"
     name = f"{assignment.course_class.code}_{assignment.folder_name}_{label}_{stamp}.zip"
+    return send_file(buffer, as_attachment=True, download_name=name, mimetype="application/zip")
+
+
+@teacher_bp.route("/assignments/<int:assignment_id>/download-manifest", methods=["POST"])
+@teacher_required
+def download_manifest(assignment_id: int):
+    """按教师手上的 manifest.csv 核对：只打包“哈希不在清单里”的提交。
+
+    用于换电脑/重装/多人协作后，凭上次下载的清单恢复“哪些已经拿过”，
+    不依赖本机台账时间游标。
+    """
+    assignment = owned_assignment_or_404(assignment_id)
+    upload = request.files.get("manifest")
+    if upload is None or not upload.filename:
+        flash("请选择上次下载的 manifest.csv。", "warning")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+    if not upload.filename.lower().endswith(".csv"):
+        flash("清单必须是 manifest.csv。", "danger")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+    try:
+        text = upload.stream.read().decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+        field = next(
+            (name for name in (reader.fieldnames or []) if name.strip().lower() in {"sha-256", "sha256"}),
+            None,
+        )
+        if field is None:
+            raise ValueError("清单缺少 SHA-256 列")
+        known = {row[field].strip().lower() for row in reader if row.get(field)}
+    except (UnicodeDecodeError, ValueError, csv.Error) as exc:
+        flash(f"清单无法解析：{exc}", "danger")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+    if not known:
+        flash("清单里没有可用的 SHA-256。", "warning")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+    latest = effective_submissions(assignment)
+    chosen = [
+        submission
+        for submission in latest.values()
+        if any((f.sha256 or "").lower() not in known for f in submission.files)
+    ]
+    if not chosen:
+        flash("清单内的文件都已下载过，没有新的提交。", "info")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+    try:
+        buffer, count = exports.build_submission_zip(
+            assignment.course_class, assignment, sorted(chosen, key=lambda s: s.student.student_no)
+        )
+    except storage.StorageError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+    batch_id = str(uuid.uuid4())
+    for submission in chosen:
+        file = submission.file
+        db.session.add(
+            DownloadLog(
+                teacher_id=current_user.id,
+                assignment_id=assignment.id,
+                submission_id=submission.id,
+                file_id=file.id if file else None,
+                batch_id=batch_id,
+                kind="manifest",
+            )
+        )
+    audit.log_action(
+        "DOWNLOAD_BATCH",
+        target_type="assignment",
+        target_id=assignment.id,
+        detail={"count": count, "mode": "manifest", "known_hashes": len(known), "batch_id": batch_id},
+    )
+    db.session.commit()
+
+    stamp = utcnow().strftime("%Y%m%d%H%M")
+    name = f"{assignment.course_class.code}_{assignment.folder_name}_manifest_{stamp}.zip"
     return send_file(buffer, as_attachment=True, download_name=name, mimetype="application/zip")
 
 

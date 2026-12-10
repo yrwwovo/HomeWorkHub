@@ -10,16 +10,42 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-please-change-in-production")
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///app.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-    # 上传与请求体
-    MAX_CONTENT_LENGTH = _env_int("MAX_CONTENT_LENGTH_MB", 25) * 1024 * 1024
+    # SQLite：WAL + busy_timeout，读写并发时避免直接 database is locked。
+    SQLITE_TUNING = _env_bool("SQLITE_TUNING", True)
+    SQLITE_WAL = _env_bool("SQLITE_WAL", True)
+    SQLITE_BUSY_TIMEOUT_MS = _env_int("SQLITE_BUSY_TIMEOUT_MS", 5000)
+    SQLITE_SYNCHRONOUS = os.environ.get("SQLITE_SYNCHRONOUS", "NORMAL")
+
+    # 上传与请求体：单文件上限 × 文件数 + multipart 开销，必须显式推导，
+    # 不能只按“单个作业最大文件”设置，否则多文件作业必然先被 413 拦下。
+    MAX_FILES_CEILING = 5
+    MAX_SIZE_CEILING_MB = 25
+    MAX_CONTENT_OVERHEAD_MB = 2
+    MAX_CONTENT_LENGTH = (
+        _env_int("MAX_CONTENT_LENGTH_MB", MAX_SIZE_CEILING_MB * MAX_FILES_CEILING + MAX_CONTENT_OVERHEAD_MB)
+        * 1024
+        * 1024
+    )
     UPLOAD_ROOT = os.environ.get("UPLOAD_ROOT")  # 空则用 instance/uploads
     TRASH_ROOT = os.environ.get("TRASH_ROOT")    # 空则用 instance/trash
+
+    # 反向代理白名单：只有来自这些地址的请求才读取 X-Forwarded-For。
+    TRUSTED_PROXIES = tuple(
+        p.strip() for p in os.environ.get("TRUSTED_PROXIES", "").split(",") if p.strip()
+    )
 
     # 会话
     SESSION_COOKIE_HTTPONLY = True
@@ -35,6 +61,9 @@ class Config:
     DEFAULT_NAMING_TEMPLATE = "{class}_{student_no}_{name}_{assignment}"
     LOGIN_MAX_FAILURES = _env_int("LOGIN_MAX_FAILURES", 5)
     LOGIN_LOCK_MINUTES = _env_int("LOGIN_LOCK_MINUTES", 15)
+    # 同一来源 IP 的全局失败闸门，防止换用户名撞库。
+    LOGIN_IP_MAX_FAILURES = _env_int("LOGIN_IP_MAX_FAILURES", 30)
+    LOGIN_IP_WINDOW_MINUTES = _env_int("LOGIN_IP_WINDOW_MINUTES", 5)
 
     # 演示/初始化管理员
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
@@ -50,3 +79,5 @@ class TestConfig(Config):
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     LOGIN_MAX_FAILURES = 3
+    LOGIN_IP_MAX_FAILURES = 20
+    TRUSTED_PROXIES = ()

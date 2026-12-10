@@ -33,7 +33,7 @@
   <div class="table-responsive">
     <table class="table align-middle mb-0">
       <thead class="table-light">
-        <tr><th>作业</th><th>状态</th><th>截止时间</th><th class="text-center">提交/应交</th><th>创建时间</th><th class="text-end">操作</th></tr>
+        <tr><th>作业</th><th>状态</th><th>截止时间</th><th style="min-width: 11rem;">提交进度</th><th>创建时间</th><th class="text-end">操作</th></tr>
       </thead>
       <tbody>
         {% for row in assignment_rows %}
@@ -46,7 +46,21 @@
             {% else %}<span class="badge text-bg-secondary">草稿</span>{% endif %}
           </td>
           <td class="small">{{ a.deadline|localtime if a.deadline else '—' }}</td>
-          <td class="text-center small"><strong>{{ row.stats.submitted }}</strong> / {{ row.stats.total }}</td>
+          <td class="small">
+            <div class="d-flex justify-content-between" style="max-width: 12rem;">
+              <span><strong>{{ row.stats.submitted }}</strong> / {{ row.stats.total }}</span>
+              <span class="text-body-secondary">{{ row.stats.rate }}%</span>
+            </div>
+            <div class="progress mt-1" style="height: 5px; max-width: 12rem;">
+              <div class="progress-bar" role="progressbar" style="width: {{ row.stats.rate }}%"
+                   aria-valuenow="{{ row.stats.rate }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            {% if row.stats.missing_students %}
+            <div class="text-body-secondary mt-1" style="max-width: 14rem;" title="{% for s in row.stats.missing_students %}{{ s.name }} {{ s.student_no }}{% if not loop.last %}、{% endif %}{% endfor %}">
+              未交 {{ row.stats.missing }} 人：{% for s in row.stats.missing_students[:6] %}{{ s.name }}{% if not loop.last %}、{% endif %}{% endfor %}{% if row.stats.missing_students|length > 6 %} 等{% endif %}
+            </div>
+            {% endif %}
+          </td>
           <td class="small text-body-secondary">{{ a.created_at|localtime("%Y-%m-%d") }}</td>
           <td class="text-end">
             <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher.assignment_detail', assignment_id=a.id) }}">查看</a>
