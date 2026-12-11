@@ -148,6 +148,6 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 - `docs/实验报告_作业通HomeworkHub.docx`：课程设计实验报告（28 页，含测试、基准与验收记录）
 - `docs/实验报告_作业通HomeworkHub.pdf`：实验报告 PDF 导出（排版核对用）
 - `docs/答辩PPT_作业通HomeworkHub.pptx`：14 页答辩 PPT（短版）
-- `docs/答辩PPT_作业通HomeworkHub_终版.pptx`：16 页答辩 PPT（终版，含真实环境可用性与 AI 取舍）
+- `docs/答辩PPT_作业通HomeworkHub_终版.pptx`：16 页答辩 PPT（终版，学校 VI + 校徽，含真实环境可用性与 AI 取舍）
 - `docs/答辩演讲稿.docx`：演讲稿打印版（6 页，A4）
 - `demo_files/README.md`：演示文件与演示顺序
