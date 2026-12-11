@@ -143,7 +143,11 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 - `docs/答辩数据.md`：WAL/落盘基准的机器信息、方法、结果与不可外推的边界
 - `docs/需求追溯矩阵.md`：需求 → 实现 → 验证的对应关系
 - `docs/AI使用记录.md`：提示词记录、采纳/修改/否定判断
+- `docs/AI对话记录_完整版.md`：12 轮完整对话（提示词原文、反馈摘要、我的修改与证据）
+- `docs/答辩演讲稿.md`：13–14 分钟逐段演讲稿（含动作提示与兜底）
 - `docs/实验报告_作业通HomeworkHub.docx`：课程设计实验报告（28 页，含测试、基准与验收记录）
 - `docs/实验报告_作业通HomeworkHub.pdf`：实验报告 PDF 导出（排版核对用）
-- `docs/答辩PPT_作业通HomeworkHub.pptx`：14 页答辩 PPT
+- `docs/答辩PPT_作业通HomeworkHub.pptx`：14 页答辩 PPT（短版）
+- `docs/答辩PPT_作业通HomeworkHub_终版.pptx`：16 页答辩 PPT（终版，含真实环境可用性与 AI 取舍）
+- `docs/答辩演讲稿.docx`：演讲稿打印版（6 页，A4）
 - `demo_files/README.md`：演示文件与演示顺序
