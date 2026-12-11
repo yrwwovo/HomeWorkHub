@@ -54,9 +54,7 @@ def bullet(slide, x, y, w, text, size=11, color=GRAY, dot=ACCENT):
 
 def footer2(slide, number):
     shape(slide, MSO_SHAPE.RECTANGLE, 0.75, 6.98, 11.83, 0.012, fill=LINE)
-    if LOGO_BLUE.exists():
-        slide.shapes.add_picture(str(LOGO_BLUE), Inches(0.75), Inches(7.02), height=Inches(0.22))
-    textbox(slide, 1.04, 7.08, 6.2, 0.24, "北京工商大学 · 作业通 HomeworkHub", size=8.5, color=MUTED)
+    textbox(slide, 0.75, 7.08, 6.2, 0.24, "北京工商大学 · 作业通 HomeworkHub", size=8.5, color=MUTED)
     textbox(slide, 9.1, 7.08, 2.3, 0.24, "金融工程课程设计 · 2026", size=8.5, color=MUTED, align=PP_ALIGN.RIGHT)
     textbox(slide, 11.55, 7.08, 1.03, 0.24, f"{number:02d} / {base.TOTAL:02d}", size=8.5, color=MUTED,
             align=PP_ALIGN.RIGHT)
