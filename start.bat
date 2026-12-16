@@ -1,30 +1,158 @@
 @echo off
-chcp 65001 >nul
-setlocal
+chcp 936 >nul
+setlocal EnableDelayedExpansion
 cd /d "%~dp0"
+title ×÷ÒµÍ¨ HomeworkHub - ±¾»úÑİÊ¾
 
+rem =============================================================
+rem  ×÷ÒµÍ¨ HomeworkHub ¡¤ Windows Ò»¼üÆô¶¯
+rem
+rem    start.bat                 Ê×´Î×Ô¶¯½¨ĞéÄâ»·¾³¡¢×°ÒÀÀµ¡¢½¨¿â£¬È»ºóÆô¶¯
+rem    start.bat --seed          Ê×´ÎÆô¶¯²¢Ğ´ÈëÑİÊ¾Êı¾İ
+rem    start.bat --reset         Çå¿Õ²¢ÖØ½¨ÑİÊ¾Êı¾İ£¨ÑİÊ¾Ç°ÓÃ£©
+rem    start.bat --port 5050     »»¶Ë¿Ú
+rem    start.bat --no-browser    ²»×Ô¶¯´ò¿ªä¯ÀÀÆ÷
+rem    start.bat --dev           ¿ª·¢Ä£Ê½£¨¸Ä´úÂë¼´Ê±ÉúĞ§£©
+rem
+rem  Í£Ö¹£º¹Øµô±¾´°¿Ú£¬»ò°´ Ctrl + C
+rem =============================================================
+
+set "PORT=5000"
+set "SEED=0"
+set "RESET=0"
+set "DEV=0"
+set "OPENBROWSER=1"
+
+:parse
+if "%~1"=="" goto run
+if /i "%~1"=="--seed"       goto opt_seed
+if /i "%~1"=="--reset"      goto opt_reset
+if /i "%~1"=="--dev"        goto opt_dev
+if /i "%~1"=="--no-browser" goto opt_nobrowser
+if /i "%~1"=="--port"       goto opt_port
+if /i "%~1"=="--help"       goto usage
+if /i "%~1"=="-h"           goto usage
+echo [×÷ÒµÍ¨] Î´Öª²ÎÊı£º%~1£¨--help ²é¿´ÓÃ·¨£©
+exit /b 2
+
+:opt_seed
+set "SEED=1"
+shift
+goto parse
+
+:opt_reset
+set "SEED=1"
+set "RESET=1"
+shift
+goto parse
+
+:opt_dev
+set "DEV=1"
+shift
+goto parse
+
+:opt_nobrowser
+set "OPENBROWSER=0"
+shift
+goto parse
+
+:opt_port
+if "%~2"=="" (
+  echo [×÷ÒµÍ¨] --port ºóÃæÒª¸ú¶Ë¿ÚºÅ£¬ÀıÈç£ºstart.bat --port 5050
+  exit /b 2
+)
+set "PORT=%~2"
+shift
+shift
+goto parse
+
+:usage
+echo ÓÃ·¨£ºstart.bat [--seed] [--reset] [--port 5050] [--no-browser] [--dev]
+exit /b 0
+
+:run
+
+rem ---------- 1. Python ----------
+set "PYCMD="
+py -3 -c "import sys; raise SystemExit(0 if sys.version_info>=(3,10) else 1)" >nul 2>&1 && set "PYCMD=py -3"
+if not defined PYCMD (
+  python -c "import sys; raise SystemExit(0 if sys.version_info>=(3,10) else 1)" >nul 2>&1 && set "PYCMD=python"
+)
+if not defined PYCMD (
+  echo.
+  echo [×÷ÒµÍ¨] Ã»ÕÒµ½ Python 3.10 ¼°ÒÔÉÏ°æ±¾¡£
+  echo          Çëµ½ https://www.python.org/downloads/ °²×°£¬°²×°Ê±¹´Ñ¡ "Add python.exe to PATH"¡£
+  echo.
+  pause
+  exit /b 1
+)
+echo [×÷ÒµÍ¨] Ê¹ÓÃ Python£º%PYCMD%
+
+rem ---------- 2. ĞéÄâ»·¾³ ----------
 if not exist ".venv\Scripts\python.exe" (
-  echo [1/4] åˆ›å»ºè™šæ‹Ÿç¯å¢ƒ...
-  python -m venv .venv || goto :error
+  echo [×÷ÒµÍ¨] Ê×´ÎÔËĞĞ£¬´´½¨ĞéÄâ»·¾³ .venv ...
+  %PYCMD% -m venv .venv
+  if errorlevel 1 goto :fail
+)
+set "VPY=.venv\Scripts\python.exe"
+if not exist "%VPY%" goto :fail
+
+rem ---------- 3. ÒÀÀµ ----------
+set "NEED_INSTALL=0"
+if not exist ".venv\requirements.lock" set "NEED_INSTALL=1"
+if exist ".venv\requirements.lock" (
+  fc /b requirements.txt ".venv\requirements.lock" >nul 2>&1 || set "NEED_INSTALL=1"
+)
+if "%NEED_INSTALL%"=="1" (
+  echo [×÷ÒµÍ¨] °²×°ÒÀÀµ£¨Ê×´Î»ò requirements.txt ÓĞ¸üĞÂ£©...
+  "%VPY%" -m pip install -q --disable-pip-version-check --upgrade pip >nul 2>&1
+  "%VPY%" -m pip install -q --disable-pip-version-check -r requirements.txt
+  if errorlevel 1 (
+    echo [×÷ÒµÍ¨] ÒÀÀµ°²×°Ê§°Ü¡£¿É»»¹úÄÚ¾µÏñÖØÊÔ£º
+    echo         "%VPY%" -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+    pause
+    exit /b 1
+  )
+  copy /y requirements.txt ".venv\requirements.lock" >nul
 )
 
-echo [2/4] å®‰è£…ä¾èµ–...
-".venv\Scripts\python.exe" -m pip install -q -r requirements.txt || goto :error
+rem ---------- 4. Êı¾İ¿â ----------
+echo [×÷ÒµÍ¨] ³õÊ¼»¯Êı¾İ¿â£¨ÃİµÈ£¬ÒÑÓĞÊı¾İ²»»á¶ª£©...
+"%VPY%" -m flask --app wsgi:app init-db
+if errorlevel 1 goto :fail
 
-echo [3/4] åˆå§‹åŒ–æ•°æ®åº“ï¼ˆå¹‚ç­‰ï¼‰...
-".venv\Scripts\python.exe" -m flask --app wsgi:app init-db || goto :error
-
-if /i "%1"=="--seed" (
-  echo å†™å…¥æ¼”ç¤ºæ•°æ®...
-  ".venv\Scripts\python.exe" -m flask --app wsgi:app seed-demo --reset || goto :error
+if "%SEED%"=="1" (
+  if "%RESET%"=="1" (
+    echo [×÷ÒµÍ¨] ÖØ½¨ÑİÊ¾Êı¾İ£¨»áÇå¿ÕÏÖÓĞÑİÊ¾Êı¾İ£©...
+    "%VPY%" -m flask --app wsgi:app seed-demo --reset
+  ) else (
+    echo [×÷ÒµÍ¨] Ğ´ÈëÑİÊ¾Êı¾İ£¨ÒÑ´æÔÚÔòÌø¹ı£©...
+    "%VPY%" -m flask --app wsgi:app seed-demo
+  )
+  if errorlevel 1 goto :fail
 )
 
-echo [4/4] å¯åŠ¨æœåŠ¡ï¼šhttp://127.0.0.1:5000
-start "" http://127.0.0.1:5000
-".venv\Scripts\python.exe" wsgi.py
+rem ---------- 5. Æô¶¯ ----------
+set "URL=http://127.0.0.1:%PORT%"
+echo.
+echo [×÷ÒµÍ¨] Æô¶¯³É¹¦£º%URL%
+echo [×÷ÒµÍ¨] ÑİÊ¾ÕËºÅ£º¹ÜÀíÔ± admin / Admin@2026   ½ÌÊ¦ t001 / Teacher@2026   Ñ§Éú 202301001 / Student@2026
+echo [×÷ÒµÍ¨] °´ Ctrl + C Í£Ö¹·şÎñ
+echo.
+
+if "%OPENBROWSER%"=="1" start "" "%URL%"
+
+set "HOST=127.0.0.1"
+set "PORT=%PORT%"
+if "%DEV%"=="1" (
+  "%VPY%" run.py
+) else (
+  "%VPY%" wsgi.py
+)
 goto :eof
 
-:error
-echo å¯åŠ¨å¤±è´¥ï¼Œè¯·æ£€æŸ¥ä¸Šé¢çš„é”™è¯¯ä¿¡æ¯ã€‚
+:fail
+echo.
+echo [×÷ÒµÍ¨] Æô¶¯Ê§°Ü£¬Çë²é¿´ÉÏÃæµÄ´íÎóĞÅÏ¢¡£
 pause
 exit /b 1

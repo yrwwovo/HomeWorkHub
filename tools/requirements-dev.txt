@@ -1,0 +1,3 @@
+# 仅生成答辩材料时需要（不属于运行时依赖）
+python-pptx==1.0.2
+playwright

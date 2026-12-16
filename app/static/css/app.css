@@ -564,3 +564,34 @@ footer.hh-footer,
     padding: 1.7rem 1.5rem;
   }
 }
+
+/* 提交进度看板：答辩现场一眼看班级收交情况 */
+.hh-bar {
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--bs-secondary-bg);
+}
+
+.hh-bar .progress-bar {
+  transition: width .4s ease;
+}
+
+.hh-dot {
+  display: inline-block;
+  width: .6rem;
+  height: .6rem;
+  border-radius: 50%;
+  margin-right: .3rem;
+  vertical-align: middle;
+}
+
+.hh-copy-source {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

@@ -326,6 +326,33 @@ def download_file(submission_id: int, file_id: int):
     return send_file(path, as_attachment=True, download_name=file.stored_name)
 
 
+@student_bp.route("/submissions/<int:submission_id>/files/<int:file_id>/preview")
+@student_required
+def preview_file(submission_id: int, file_id: int):
+    """在浏览器内直接看，不必先下载——核对"交上去的是不是这份"。"""
+    student = _student_or_403()
+    submission = db.session.get(Submission, submission_id)
+    if submission is None or submission.student_id != student.id:
+        abort(404)
+    file = db.session.get(SubmissionFile, file_id)
+    if file is None or file.submission_id != submission.id:
+        abort(404)
+    mimetype = storage.preview_mime(file.ext)
+    if mimetype is None:
+        abort(415)
+    path = storage.absolute_path(file.relative_path)
+    if not path.exists():
+        abort(404)
+    audit.log_action(
+        "FILE_PREVIEW",
+        target_type="submission",
+        target_id=submission.id,
+        detail={"file": file.stored_name, "student_no": student.student_no},
+    )
+    db.session.commit()
+    return storage.inline_response(path, mimetype, file.stored_name)
+
+
 @student_bp.route("/submissions/<int:submission_id>/withdraw", methods=["POST"])
 @student_required
 @operations.serialized

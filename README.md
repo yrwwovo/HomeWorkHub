@@ -17,7 +17,8 @@
 **教师端**
 - 班级管理（新建/编辑/归档），学生名单 Excel/CSV 导入（表头校验、逐行报错、预览后确认，可一次性生成初始密码）
 - 作业发布（截止时间、迟交开关、扩展名白名单、单文件大小/数量上限、命名模板、多文件 `{index}` 占位）
-- 提交总览（已交/未交/迟交统计）、单个提交下载、整班 ZIP 下载、**仅下载新提交**
+- 提交总览（进度条 + 已交/迟交/未交 + **一键复制催交文案**）、单个提交下载、整班 ZIP 下载、**仅下载新提交**
+- **在线核对**：PDF / 图片 / 文本在浏览器内直接打开，不下载也能核对；预览不计入收件台账
 - 提交记录 Excel 导出、未提交名单导出、下载台账（谁、何时、下了哪份）
 - 学生密码重置（生成临时密码，强制首登修改）
 
@@ -26,6 +27,7 @@
 - 待办作业列表（含截止倒计时与个人提交状态）
 - 上传提交（多文件、版本递增、迟交标记、扩展名/大小/数量校验）
 - 提交回执（编号、时间、版本、文件名、大小、SHA-256）
+- **在线查看**：不下载即可确认“交上去的是不是这份”
 - 下载自己提交的文件核对，截止前撤回（文件移入回收站，记录保留）
 
 **管理员端**
@@ -57,7 +59,7 @@ app/
 ├── services/          naming / storage / imports / exports / audit / security
 ├── templates/         Jinja2 模板（bootstrap 布局）
 └── static/            app.css / app.js / vendor
-tests/                 67 个 pytest 用例
+tests/                 73 个 pytest 用例
 deploy/                演示实例、Caddy HTTPS 配置、生产脚本与流程校验
 docs/                  部署验证记录、测试报告、演示脚本、AI 记录、最新答辩材料（旧版在 docs/历史版本/）
 demo_files/            演示用名单 xlsx、示例 PDF/ZIP、错误文件 .exe
@@ -66,30 +68,53 @@ tools/                 生成演示文件、实验报告 docx、答辩 PPT 的�
 
 ## 快速开始
 
+### Windows：双击 `start.bat`
+
+```bat
+start.bat                :: 首次运行自动建虚拟环境、装依赖、建库，然后启动
+start.bat --reset        :: 演示前重建演示数据（教师 / 6 名学生 / 2 个作业 / 演示提交）
+start.bat --seed         :: 首次启动并写入演示数据（已存在则跳过）
+start.bat --port 5050    :: 换端口
+start.bat --dev          :: 开发模式，改代码即时生效
+start.bat --no-browser   :: 不自动打开浏览器
+```
+
+### Linux / macOS：`./start.sh`
+
+```bash
+chmod +x start.sh
+./start.sh                  # 首次同样自动建环境、装依赖、建库
+./start.sh --reset          # 演示前重建演示数据
+./start.sh --port 5050      # 换端口
+./start.sh --host 0.0.0.0   # 允许同网段访问（教室投屏 / 手机演示）
+./start.sh --dev            # 开发模式
+./start.sh --help           # 查看全部参数
+```
+
+两个脚本行为一致：依赖只在 `requirements.txt` 变化时重装；`init-db` 幂等，不会清空已有数据；只有 `--reset` 会重建演示数据。停止服务按 `Ctrl + C`。
+
+### 手动方式（等价）
+
 ```powershell
 cd D:\HomeWorkHub
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 初始化数据库（建表 + 创建管理员）
-.\.venv\Scripts\python.exe -m flask --app wsgi:app init-db
-
-# 可选：写入演示数据（教师/班级/6 名学生/2 个作业/2 份提交）
-.\.venv\Scripts\python.exe -m flask --app wsgi:app seed-demo
-
-# 开发模式
-.\.venv\Scripts\python.exe run.py          # http://127.0.0.1:5000
-
-# 生产模式（waitress）
-.\.venv\Scripts\python.exe wsgi.py         # http://127.0.0.1:5000
-
-# 演示实例（独立临时库，端口 5055，不触碰 instance/）
-.\.venv\Scripts\python.exe deploy\demo.py
+.\.venv\Scripts\python.exe -m flask --app wsgi:app init-db     # 建表 + 管理员
+.\.venv\Scripts\python.exe -m flask --app wsgi:app seed-demo    # 可选：演示数据
+.\.venv\Scripts\python.exe wsgi.py                              # http://127.0.0.1:5000
 ```
 
-正式部署与 HTTPS 请按 [deploy/README.md](deploy/README.md) 使用 `deploy/production.ps1` 与 `deploy/Caddyfile`；生产模式禁用 `seed-demo`，并要求独立实例目录、强 `SECRET_KEY`、`PUBLIC_HOST` 与可信代理。
+```bash
+cd HomeWorkHub
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python -m flask --app wsgi:app init-db
+python -m flask --app wsgi:app seed-demo
+python wsgi.py                                                   # http://127.0.0.1:5000
+```
 
-Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装依赖、初始化数据库）。
+正式部署与 HTTPS 请按 [deploy/README.md](deploy/README.md)；生产模式禁用 `seed-demo`，并要求独立实例目录、强 `SECRET_KEY`、`PUBLIC_HOST` 与可信代理。演示实例仍可用 `deploy/demo.py`（独立临时库，端口 5055，不触碰 `instance/`）。
 
 ### 演示账号
 
@@ -104,10 +129,10 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 ## 测试
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q   # 67 passed
+.\.venv\Scripts\python.exe -m pytest -q   # 73 passed
 ```
 
-覆盖：命名模板渲染与安全校验、文件存储（哈希/冲突/回收站/路径逃逸）、登录与角色守卫、失败锁定、首登改密、学生自助激活、提交版本与回执、迟交判定、撤回、ZIP 全量/增量下载与台账、学生下载核对、名单导入（成功/表头错误/行校验）、管理员权限与审计、三类 Excel 导出；归档班级隔离、非法日期拒绝、XFF/可信代理、全局 IP 限流、上传上限启动校验、WAL、回执 JSON、manifest 核对；以及多附件不遗漏、相同内容不合并、下载中断可重下、激活码、班级配额/磁盘余量、4 会话并发、备份恢复、生产模式 HTTPS 约束。
+覆盖：命名模板渲染与安全校验、文件存储（哈希/冲突/回收站/路径逃逸）、登录与角色守卫、失败锁定、首登改密、学生自助激活、提交版本与回执、迟交判定、撤回、ZIP 全量/增量下载与台账、学生下载核对、名单导入（成功/表头错误/行校验）、管理员权限与审计、三类 Excel 导出；归档班级隔离、非法日期拒绝、XFF/可信代理、全局 IP 限流、上传上限启动校验、WAL、回执 JSON、manifest 核对；以及多附件不遗漏、相同内容不合并、下载中断可重下、激活码、班级配额/磁盘余量、4 会话并发、备份恢复、生产模式 HTTPS 约束；在线核对预览（仅本人可看、白名单类型、预览不记收件台账、越权 404）与提交进度看板、复制催交文案。
 
 ## 关键设计
 
@@ -149,17 +174,18 @@ Windows 一键启动：双击 `start.bat`（首次会自动建虚拟环境、装
 - [deploy/README.md](deploy/README.md)：激活、演示实例、备份恢复、HTTPS、生产脚本与已知边界
 - `docs/部署验证记录.md`：2026-12-16 部署验证的实测结果与未验证范围
 - `docs/architecture.md`：模块划分、数据模型、提交流程、命名与收件确认、运维命令
-- `docs/测试报告.md`：67 个用例、安全测试、部署验证 V1–V10、18 条缺陷记录
-- `docs/演示脚本.md`：配合 13 页 PPT 的现场演示时间轴、备用方案与禁忌
+- `docs/测试报告.md`：73 个用例、安全测试、部署验证 V1–V10、18 条缺陷记录
+- `docs/演示脚本.md`：配合 14 页 PPT 的现场演示时间轴、备用方案与禁忌
 - `docs/答辩数据.md`：WAL/落盘基准的机器信息、方法、结果与不可外推的边界
-- `docs/需求追溯矩阵.md`：需求 → 实现 → 验证的对应关系（含主动增强 E1–E5）
-- `docs/AI使用记录.md`：提示词记录、采纳/修改/否定判断（含部署验证轮）
-- `docs/AI对话记录_完整版.md`：13 轮完整对话（提示词原文、反馈摘要、我的修改与证据）
-- `docs/答辩PPT_作业通HomeworkHub_终版.pptx`：13 页答辩 PPT（最新版，校徽 + 学校 VI）
+- `docs/需求追溯矩阵.md`：需求 → 实现 → 验证的对应关系（含主动增强 E1–E7）
+- `docs/AI使用记录.md`：提示词记录、采纳/修改/否定判断（含部署验证轮与预览补充轮）
+- `docs/AI对话记录_完整版.md`：14 轮完整对话（提示词原文、反馈摘要、我的修改与证据）
+- `docs/答辩PPT_作业通HomeworkHub_正式版.pptx`：14 页答辩 PPT（按问题拆解 → 需求覆盖 → 两个核心机制 → 业务适配 → 证据 → 错误分析 → AI 使用 → 局限重排，含真实页面截图）
+- `docs/shots/`：演示页面与测试输出的实拍截图（PPT 证据页素材）
+- `tools/preview_pptx.py`：无 Office 环境下的 PPTX 版式自检渲染器（检查越界 / 溢出 / 压字）
 - `docs/答辩演讲稿.docx` / `.pdf`：10 分 40 秒讲稿（最新版，含动作提示与兜底）
-- `docs/实验报告_作业通HomeworkHub.docx` / `.pdf`：课程设计实验报告（28 页，最新版）
-- `docs/历史版本/`：旧版 57 用例口径的材料（14/16 页 PPT、旧讲稿、旧报告、旧手工清单）
-- `docs/ai-screenshots/`：实际站点截图（登录、班级、回执等）
+- `docs/实验报告_作业通HomeworkHub.docx` / `.pdf`：课程设计实验报告（29 页，最新版）
+- `docs/历史版本/`：旧版口径的材料（13/14/16 页 PPT、旧讲稿、旧报告、旧手工清单）
 - `demo_files/README.md`：演示文件与演示顺序
 
 最新答辩材料（2026-12-16）以“按附件确认收件”的部署验证版为准；旧版材料只作历史留存，不再作为口径依据。

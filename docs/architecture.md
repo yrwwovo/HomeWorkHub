@@ -51,6 +51,7 @@ HTTP 请求
   - ZIP 内路径 `<班级代码>/<作业目录>/<最终文件名>`，附 `manifest.csv`（UTF-8 BOM，Excel 直接打开不乱码）；压缩包文件名末尾带批次编号（`batch_id` 前 8 位）。
   - 记账：每个附件写一行 `download_logs(batch_id, kind="pending")`；教师打开 ZIP 核对后，在作业详情点“确认收齐”（`POST /teacher/assignments/<id>/received/<batch>`），该批附件改为 `kind="received"`，之后增量才排除；确认前可重新下载本批。
 - 台账页 `/teacher/assignments/<id>/download-log` 按时间倒序展示该作业的下载记录（谁、何时、单文件、待确认批次、已确认批次）。
+- 在线核对：`/student/submissions/<id>/files/<fid>/preview` 与 `/teacher/submissions/<id>?file_id=` 只对 PDF / 图片 / 纯文本做内联响应（`nosniff`、`no-store`），写审计 `FILE_PREVIEW` 但不写 `download_logs`；学生只能看自己的提交，教师只能看自己作业的最新有效提交，越权一律 404、白名单外 415。教师作业页另展示提交进度与未交名单，支持复制催交文案（不自动发送）。
 
 ## 5. 名单导入
 
@@ -86,4 +87,4 @@ HTTP 请求
 - 单元：命名模板（合法/非法/路径逃逸/截断）、存储（哈希、冲突、回收站、空文件、越界路径）。
 - 集成：登录成功/失败/锁定、角色 403、首登改密拦截、提交版本与回执、迟交、撤回、全量/增量 ZIP 与台账、收件确认与重下、多附件、相同内容、名单导入三类场景、激活码、配额、并发、备份恢复、生产 HTTPS 约束。
 - 冒烟：三角色主要页面渲染 + 关键 POST（提交、下载、导出）；部署脚本见 `deploy/verify_flow.py`。
-- 运行：`.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider --tb=short -o addopts= -q`（67 passed）。
+- 运行：`.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider --tb=short -o addopts= -q`（73 passed）。

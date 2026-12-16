@@ -685,9 +685,25 @@ def assignment_detail(assignment_id: int):
         },
     )
     from ..services.operations import class_usage, MiB
+
+    reminder = None
+    if missing:
+        due = (
+            f"{fmt_local(assignment.deadline, '%m月%d日 %H:%M')}"
+            if assignment.deadline
+            else "以课程通知为准"
+        )
+        listed = "、".join(f"{s.name}（{s.student_no}）" for s in missing[:20])
+        more = f" 等 {len(missing)} 人" if len(missing) > 20 else ""
+        reminder = (
+            f"【作业提醒】《{assignment.title}》截止 {due}，"
+            f"目前还有 {len(missing)} 位同学未提交：{listed}{more}。"
+            f"请在「作业通」中提交，并以提交回执上的编号与 SHA-256 为准。"
+        )
     return render_template(
         "teacher/assignment_detail.html",
         used_mb=class_usage(assignment.class_id) / MiB,
+        reminder=reminder,
         assignment=assignment,
         course_class=course_class,
         students=students,
@@ -767,6 +783,29 @@ def download_submission(submission_id: int):
         download_name=file.stored_name,
         mimetype="application/octet-stream",
     )
+
+
+@teacher_bp.route("/submissions/<int:submission_id>/preview")
+@teacher_required
+def preview_submission(submission_id: int):
+    """教师端在线核对：直接在浏览器里看，不产生"已下载"台账。"""
+    submission = _submission_or_404(submission_id)
+    fid = request.args.get("file_id", type=int)
+    file = next((f for f in submission.files if f.id == fid), None) if fid else submission.file
+    if not submission.is_effective or file is None or storage.file_missing(file.relative_path):
+        abort(404)
+    mimetype = storage.preview_mime(file.ext)
+    if mimetype is None:
+        abort(415)
+    path = storage.absolute_path(file.relative_path)
+    audit.log_action(
+        "FILE_PREVIEW",
+        target_type="submission",
+        target_id=submission.id,
+        detail={"file": file.stored_name, "student_no": submission.student.student_no},
+    )
+    db.session.commit()
+    return storage.inline_response(path, mimetype, file.stored_name)
 
 
 @teacher_bp.route("/assignments/<int:assignment_id>/download")

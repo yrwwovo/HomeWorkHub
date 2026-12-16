@@ -161,3 +161,37 @@ def file_missing(relative_path: str | None) -> bool:
         return not absolute_path(relative_path).is_file()
     except StorageError:
         return True
+
+
+# 可在浏览器内直接打开核对的类型（白名单，绝不含 html/svg/js 等可执行内容）。
+PREVIEW_MIME = {
+    "pdf": "application/pdf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "txt": "text/plain; charset=utf-8",
+    "md": "text/plain; charset=utf-8",
+    "csv": "text/plain; charset=utf-8",
+}
+
+
+def preview_mime(ext: str | None) -> str | None:
+    """返回内联预览的 MIME；不支持的类型返回 None。"""
+    return PREVIEW_MIME.get((ext or "").lower().lstrip("."))
+
+
+def inline_response(path, mimetype: str, download_name: str):
+    """构造内联响应：禁止 MIME 嗅探，不落到下载目录。"""
+    from flask import send_file
+
+    response = send_file(
+        path,
+        mimetype=mimetype,
+        as_attachment=False,
+        download_name=download_name,
+        max_age=0,
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
+    return response

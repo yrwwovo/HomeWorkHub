@@ -26,6 +26,7 @@ ACTION_LABELS = {
     "SUBMISSION_CREATE": "提交作业",
     "SUBMISSION_WITHDRAW": "撤回提交",
     "FILE_DOWNLOAD": "下载文件",
+    "FILE_PREVIEW": "在线预览",
     "DOWNLOAD_BATCH": "批量下载",
     "EXPORT_SUBMISSIONS": "导出提交记录",
     "EXPORT_MISSING": "导出未提交名单",

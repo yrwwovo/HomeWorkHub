@@ -67,6 +67,8 @@ class Config:
     # 业务默认值
     DEFAULT_MAX_SIZE_MB = 20
     DEFAULT_NAMING_TEMPLATE = "{class}_{student_no}_{name}_{assignment}"
+    # 可在浏览器内直接核对的文件类型（与 services/storage.py 的白名单保持一致）
+    PREVIEW_EXTS = ("pdf", "png", "jpg", "jpeg", "gif", "txt", "md", "csv")
     LOGIN_MAX_FAILURES = _env_int("LOGIN_MAX_FAILURES", 5)
     LOGIN_LOCK_MINUTES = _env_int("LOGIN_LOCK_MINUTES", 15)
     # 同一来源 IP 的全局失败闸门，防止换用户名撞库。

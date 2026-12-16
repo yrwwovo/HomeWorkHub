@@ -373,3 +373,28 @@
 
 - `docs/部署验证记录.md`、`docs/测试报告.md`（67 例）、`tests/test_delivery.py`、`tests/test_operations.py`。
 - `deploy/demo.py`（5055 演示实例）、`deploy/production.ps1`、`deploy/Caddyfile`、`deploy/verify_flow.py`。
+
+## 对话 14：在线核对预览与提交进度看板
+
+**我的提示词（意译）**
+
+> 在“下载核对”之外，再补一个不用下载就能核对的方式；教师能看到每个班的提交进度和未交名单，并且方便通知未交同学。不要破坏“下载/确认收齐”的台账口径。
+
+**AI 反馈摘要**
+
+- 新增鉴权预览路由：学生 `/student/submissions/<id>/files/<fid>/preview` 校验提交归属，教师 `/teacher/submissions/<id>?file_id=` 校验作业归属；仅 PDF / PNG / JPEG / GIF / TXT / MD / CSV 走内联响应。
+- 预览响应禁 MIME 嗅探、禁缓存；预览写审计 `FILE_PREVIEW`，但**不写下载台账**，避免“看过一眼”被当成“已下载/已收齐”。
+- 教师端作业详情增加进度条、未交名单与“复制催交文案”；不接入 SMTP，也不自动发通知。
+- 新增 `tests/test_preview.py` 6 项（本人/越权、415、无台账、看板与文案），总数 67 → 73。
+
+**我的评价与修改**
+
+- 采纳“预览不产生下载台账”：这是原有“确认收件”口径能否成立的关键，不能因为加了预览就模糊。
+- 把教师端预览也限定在“最新有效提交”且补 `X-Content-Type-Options: nosniff`，不允许 HTML/SVG 内联执行。
+- 否定“在线查看即视为已下载”和“自动发送催交”：前者污染台账，后者没有可用的邮件环境，课程范围也不需要。
+- 催交只做“复制文案”，由教师自己决定发给谁。
+
+**落地证据**
+
+- `app/student/routes.py`、`app/teacher/routes.py` 预览路由；`app/services/storage.py` 的 `PREVIEW_MIME` / `inline_response`。
+- `tests/test_preview.py`（6 例）；`docs/测试报告.md`（73 例）；`docs/演示脚本.md` 的在线核对步骤。
