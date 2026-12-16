@@ -4,6 +4,7 @@ import hashlib
 from flask import abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from ..services import operations
 from ..extensions import db
 from ..guards import student_required
 from ..models import (
@@ -179,6 +180,7 @@ def _file_size(upload) -> int:
 
 @student_bp.route("/assignments/<int:assignment_id>/submit", methods=["POST"])
 @student_required
+@operations.serialized
 def submit(assignment_id: int):
     student, assignment = _assignment_for_student(assignment_id)
     if not assignment.is_published:
@@ -217,6 +219,10 @@ def submit(assignment_id: int):
             return redirect(url_for("student.assignment_detail", assignment_id=assignment.id))
         prepared.append((upload, ext))
 
+    warning = operations.check_upload(assignment.class_id, sum(_file_size(u) for u, _ in prepared))
+    if warning:
+        flash(warning, "danger")
+        return redirect(url_for("student.assignment_detail", assignment_id=assignment.id))
     previous = (
         Submission.query.filter_by(assignment_id=assignment.id, student_id=student.id)
         .order_by(Submission.version.desc())
@@ -253,37 +259,44 @@ def submit(assignment_id: int):
         flash(f"提交失败：{exc}", "danger")
         return redirect(url_for("student.assignment_detail", assignment_id=assignment.id))
 
-    combined = hashlib.sha256()
-    for meta in files_meta:
-        combined.update(bytes.fromhex(meta["sha256"]))
+    try:
+        combined = hashlib.sha256()
+        for meta in files_meta:
+            combined.update(bytes.fromhex(meta["sha256"]))
 
-    submission = Submission(
-        assignment_id=assignment.id,
-        student_id=student.id,
-        version=version,
-        status=SUBMISSION_SUBMITTED,
-        submitted_at=utcnow(),
-        is_late=assignment.is_late_submission(),
-        note=note or None,
-        content_hash=combined.hexdigest(),
-        file_count=len(files_meta),
-    )
-    db.session.add(submission)
-    db.session.flush()
-    for meta in files_meta:
-        db.session.add(SubmissionFile(submission_id=submission.id, **meta))
-    audit.log_action(
-        "SUBMISSION_CREATE",
-        target_type="submission",
-        target_id=submission.id,
-        detail={
-            "assignment_id": assignment.id,
-            "version": version,
-            "files": [m["stored_name"] for m in files_meta],
-            "late": submission.is_late,
-        },
-    )
-    db.session.commit()
+        submission = Submission(
+            assignment_id=assignment.id,
+            student_id=student.id,
+            version=version,
+            status=SUBMISSION_SUBMITTED,
+            submitted_at=utcnow(),
+            is_late=assignment.is_late_submission(),
+            note=note or None,
+            content_hash=combined.hexdigest(),
+            file_count=len(files_meta),
+        )
+        db.session.add(submission)
+        db.session.flush()
+        for meta in files_meta:
+            db.session.add(SubmissionFile(submission_id=submission.id, **meta))
+        audit.log_action(
+            "SUBMISSION_CREATE",
+            target_type="submission",
+            target_id=submission.id,
+            detail={
+                "assignment_id": assignment.id,
+                "version": version,
+                "files": [m["stored_name"] for m in files_meta],
+                "late": submission.is_late,
+            },
+        )
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        for relative in saved_paths:
+            storage.absolute_path(relative).unlink(missing_ok=True)
+        raise
 
     flash(
         f"提交成功，回执编号 #{submission.id}（v{version}），"
@@ -315,6 +328,7 @@ def download_file(submission_id: int, file_id: int):
 
 @student_bp.route("/submissions/<int:submission_id>/withdraw", methods=["POST"])
 @student_required
+@operations.serialized
 def withdraw(submission_id: int):
     student = _student_or_403()
     submission = db.session.get(Submission, submission_id)
@@ -328,16 +342,25 @@ def withdraw(submission_id: int):
         flash("作业已截止，不能撤回。", "danger")
         return redirect(url_for("student.assignment_detail", assignment_id=assignment.id))
 
-    for file in submission.files:
-        storage.move_to_trash(file.relative_path)
-    submission.status = SUBMISSION_DELETED
-    submission.deleted_at = utcnow()
-    audit.log_action(
-        "SUBMISSION_WITHDRAW",
-        target_type="submission",
-        target_id=submission.id,
-        detail={"assignment_id": assignment.id, "version": submission.version},
-    )
-    db.session.commit()
+    moved = []
+    try:
+        for file in submission.files:
+            dest = storage.move_to_trash(file.relative_path)
+            if dest:
+                moved.append((dest, file.relative_path))
+        submission.status = SUBMISSION_DELETED
+        submission.deleted_at = utcnow()
+        audit.log_action(
+            "SUBMISSION_WITHDRAW",
+            target_type="submission",
+            target_id=submission.id,
+            detail={"assignment_id": assignment.id, "version": submission.version},
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        for dest, original in moved:
+            (storage.trash_root() / dest).rename(storage.absolute_path(original))
+        raise
     flash(f"已撤回 v{submission.version} 提交，可在截止前重新提交。", "warning")
     return redirect(url_for("student.assignment_detail", assignment_id=assignment.id))

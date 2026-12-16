@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}管理概览 · 作业通{% endblock %}
 {% block content %}
+<div class="alert {{ 'alert-danger' if disk_low else 'alert-info' }}">可用磁盘 {{ disk_mb }} MB，最低预留 {{ config.MIN_FREE_MB }} MB。{% if disk_low %}空间不足，暂停接收新文件。{% endif %}</div>
 <h1 class="h3 mb-3">管理概览</h1>
 
 <div class="row g-3 mb-4">

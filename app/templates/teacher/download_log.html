@@ -30,12 +30,11 @@
           <td class="small text-nowrap">{{ log.created_at|localtime("%Y-%m-%d %H:%M:%S") }}</td>
           <td class="small">{{ teachers.get(log.teacher_id, '#' ~ log.teacher_id) }}</td>
           <td>
-            {% if log.kind == 'batch' %}<span class="badge text-bg-primary">批量</span>
-            {% else %}<span class="badge text-bg-secondary">单个</span>{% endif %}
+            {{ {'pending':'待确认','received':'已收齐','manifest':'按清单','batch':'旧批次','single':'单件'}.get(log.kind,log.kind) }}
           </td>
           <td class="small">{{ sub.student.name if sub else '—' }}<br><span class="text-body-secondary">{{ sub.student.student_no if sub else '' }}</span></td>
-          <td class="small">{{ sub.file.stored_name if sub and sub.file else '—' }}</td>
-          <td class="small text-body-secondary font-monospace">{{ (log.batch_id or '')[:8] }}</td>
+          <td class="small">{{ (sub.files|selectattr('id','equalto',log.file_id)|map(attribute='stored_name')|first|default('—')) if sub else '—' }}</td>
+          <td class="small text-body-secondary font-monospace">{{ (log.batch_id or '')[:12] }}</td>
         </tr>
         {% else %}
         <tr><td colspan="6" class="text-center text-body-secondary py-4">还没有下载记录。</td></tr>

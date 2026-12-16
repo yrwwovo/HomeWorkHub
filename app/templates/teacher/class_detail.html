@@ -97,6 +97,10 @@
                 {% endif %}
               </td>
               <td class="text-end">
+                {% if config.REQUIRE_ACTIVATION and not student.user.has_password() %}
+                <form method="post" class="d-inline" action="{{ url_for('teacher.activation_code',class_id=course_class.id,student_id=student.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-primary">生成激活码</button></form>
+                {% endif %}
                 <form method="post" class="d-inline" action="{{ url_for('teacher.reset_student_password', class_id=course_class.id, student_id=student.id) }}"
                       onsubmit="return confirm('确定重置 {{ student.name }} 的密码？旧密码将立即失效。');">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

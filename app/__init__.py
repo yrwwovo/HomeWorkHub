@@ -13,7 +13,10 @@ from .utils import fmt_local, human_size, parse_local_datetime, to_local, to_utc
 
 
 def create_app(config_object=None, **overrides) -> Flask:
-    app = Flask(__name__, instance_relative_config=True)
+    instance = os.getenv("HUB_INSTANCE")
+    if os.getenv("HUB_ENV") == "production" and not instance:
+        raise RuntimeError("请指定独立的 HUB_INSTANCE 绝对目录")
+    app = Flask(__name__, instance_relative_config=True, instance_path=instance)
     app.config.from_object(Config)
     if config_object is not None:
         if isinstance(config_object, dict):
@@ -23,8 +26,48 @@ def create_app(config_object=None, **overrides) -> Flask:
     if overrides:
         app.config.update(overrides)
 
+    cfg = app.config
+    if os.getenv("HUB_ENV", "development") not in {"production", "development"}:
+        raise RuntimeError("HUB_ENV must be production or development")
+    if cfg["PRODUCTION"]:
+        if (len(cfg["SECRET_KEY"].strip()) < 32 or cfg["SECRET_KEY"].startswith("dev-secret")
+                or len(cfg["ADMIN_PASSWORD"].strip()) < 16 or not cfg["PUBLIC_HOST"]
+                or cfg["DEBUG"] or not cfg.get("WTF_CSRF_ENABLED", True)):
+            raise RuntimeError("生产环境要求独立 SECRET_KEY、管理员强密码、PUBLIC_HOST、CSRF 和关闭调试")
+        if (cfg["ADMIN_PASSWORD"] == cfg["SECRET_KEY"]
+                or cfg["ADMIN_PASSWORD"].startswith("Admin@2026")):
+            raise RuntimeError("管理员密码必须独立且不能使用演示值")
+        cfg.update(REQUIRE_ACTIVATION=True, SESSION_COOKIE_SECURE=True, REMEMBER_COOKIE_SECURE=True,
+                   TRUSTED_HOSTS=[cfg["PUBLIC_HOST"]], TRUSTED_PROXIES=("127.0.0.1",))
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        proxy = ProxyFix(app.wsgi_app, x_proto=1, x_for=0)
+        def local_proxy(environ, start_response):
+            from werkzeug.wrappers import Response
+            if environ.get("REMOTE_ADDR") != "127.0.0.1" or environ.get("HTTP_X_FORWARDED_PROTO") != "https":
+                return Response("HTTPS proxy required", status=403)(environ, start_response)
+            return proxy(environ, start_response)
+        app.wsgi_app = local_proxy
+    if min(cfg["CLASS_QUOTA_MB"], cfg["MIN_FREE_MB"]) <= 0:
+        raise RuntimeError("存储阈值必须为正数")
+    cfg["BACKUP_ROOT"] = cfg.get("BACKUP_ROOT") or str(Path(app.instance_path) / "backups")
     _validate_config(app)
     _prepare_directories(app)
+    if cfg["PRODUCTION"]:
+        import tempfile
+        if Path(cfg["UPLOAD_ROOT"]).resolve() == Path(cfg["TRASH_ROOT"]).resolve():
+            raise RuntimeError("回收站和上传目录必须分离")
+        with tempfile.TemporaryDirectory(dir=cfg["UPLOAD_ROOT"]) as staging:
+            with tempfile.NamedTemporaryFile(dir=cfg["TMP_ROOT"], delete=False) as test:
+                original = Path(test.name)
+            try:
+                if os.name == "nt":
+                    original.rename(Path(staging) / "link")
+                else:
+                    os.link(original, Path(staging) / "link")
+                if Path(staging).stat().st_dev != Path(cfg["TRASH_ROOT"]).stat().st_dev:
+                    raise RuntimeError("存储目录必须在同一文件系统上")
+            finally:
+                original.unlink(missing_ok=True)
     _init_extensions(app)
     _configure_sqlite(app)
     _register_blueprints(app)
@@ -35,6 +78,24 @@ def create_app(config_object=None, **overrides) -> Flask:
     from .cli import register_cli
 
     register_cli(app)
+    @app.after_request
+    def production_headers(response):
+        if cfg["PRODUCTION"]:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            if request.endpoint != "static":
+                response.headers["Cache-Control"] = "no-store"
+        return response
+    from .services import operations
+    operations.register(app)
+    if cfg["PRODUCTION"]:
+        app.cli.commands.pop("seed-demo", None)
+    @app.context_processor
+    def storage_context():
+        if request.endpoint and request.endpoint.startswith("admin."):
+            free, reserve = operations.capacity()
+            return dict(disk_mb=free // operations.MiB, disk_low=free < reserve)
+        return {}
     return app
 
 

@@ -18,6 +18,13 @@ def _env_bool(name: str, default: bool) -> bool:
 
 
 class Config:
+    PRODUCTION = os.getenv("HUB_ENV") == "production"
+    REQUIRE_ACTIVATION = _env_bool("REQUIRE_ACTIVATION", False)
+    MIN_FREE_MB = _env_int("MIN_FREE_MB", 512)
+    CLASS_QUOTA_MB = _env_int("CLASS_QUOTA_MB", 10240)
+    BACKUP_ROOT = os.getenv("BACKUP_ROOT")
+    PUBLIC_HOST = os.getenv("PUBLIC_HOST", "")
+
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-please-change-in-production")
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///app.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -40,6 +47,7 @@ class Config:
         * 1024
     )
     UPLOAD_ROOT = os.environ.get("UPLOAD_ROOT")  # 空则用 instance/uploads
+    TMP_ROOT = os.environ.get("TMP_ROOT")
     TRASH_ROOT = os.environ.get("TRASH_ROOT")    # 空则用 instance/trash
 
     # 反向代理白名单：只有来自这些地址的请求才读取 X-Forwarded-For。

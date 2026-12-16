@@ -46,6 +46,8 @@ def db_info() -> None:
 @with_appcontext
 def init_db(drop: bool) -> None:
     """建表并确保管理员账号存在。"""
+    if drop and current_app.config["PRODUCTION"]:
+        raise click.ClickException("生产模式禁止删除表")
     if drop:
         click.confirm("这会删除数据库中的全部数据，确定继续？", abort=True)
         db.drop_all()
@@ -58,6 +60,8 @@ def init_db(drop: bool) -> None:
 def _ensure_admin() -> User:
     username = current_app.config["ADMIN_USERNAME"]
     admin = User.query.filter_by(username=username).first()
+    if current_app.config["PRODUCTION"] and admin and admin.check_password("Admin@2026"):
+        raise click.ClickException("已有管理员仍使用初始密码，请先在隔离环境改密")
     if admin is None:
         admin = User(
             username=username,

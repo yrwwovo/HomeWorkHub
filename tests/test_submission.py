@@ -101,7 +101,9 @@ def test_teacher_download_writes_ledger_and_incremental_zip(client, student, ass
     assert response.status_code == 200
     assert response.mimetype == "application/zip"
     assert DownloadLog.query.count() == 1
-    assert DownloadLog.query.one().kind == "batch"
+    batch = DownloadLog.query.one()
+    assert batch.kind == "pending"
+    assert client.post(f"/teacher/assignments/{assignment.id}/received/{batch.batch_id}").status_code == 302
 
     # 没有新提交时，增量下载被提示并跳回
     response = client.get(f"/teacher/assignments/{assignment.id}/download?mode=new")

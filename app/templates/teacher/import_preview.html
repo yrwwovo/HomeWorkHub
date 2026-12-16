@@ -55,8 +55,9 @@
     <form method="post" class="d-flex flex-wrap align-items-center gap-3">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-check m-0">
+        {% if config.REQUIRE_ACTIVATION %}导入后请在班级页核验身份，单独发放激活码。{% else %}
         <input class="form-check-input" type="checkbox" id="issue_passwords" name="issue_passwords" checked>
-        <label class="form-check-label small" for="issue_passwords">为尚未激活的学生生成临时密码（只显示一次）</label>
+        <label class="form-check-label small" for="issue_passwords">为尚未激活的学生生成临时密码（只显示一次）</label>{% endif %}
       </div>
       <div class="ms-auto d-flex gap-2">
         <a class="btn btn-outline-secondary" href="{{ url_for('teacher.import_students', class_id=course_class.id) }}">重新上传</a>

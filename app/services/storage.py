@@ -80,6 +80,22 @@ def _write_temp(file_storage) -> tuple[Path, str, int]:
     return tmp_path, hasher.hexdigest(), size
 
 
+def _publish(tmp_path, dest_dir, desired_name):
+    """原子创建新目录项。文件已存在时换名，不覆盖旧文件。"""
+    while True:
+        target = _unique_target(dest_dir, desired_name)
+        try:
+            if os.name == "nt":
+                os.rename(tmp_path, target)  # Windows refuses an existing destination
+                return target
+            os.link(tmp_path, target)
+            break
+        except FileExistsError:
+            continue
+    tmp_path.unlink()
+    return target
+
+
 def save_upload(file_storage, dest_dir_rel: str, desired_name: str) -> dict:
     """把上传流写入 uploads/<dest_dir_rel>/<desired_name>，冲突自动加 _vN。
 
@@ -91,8 +107,7 @@ def save_upload(file_storage, dest_dir_rel: str, desired_name: str) -> dict:
     try:
         dest_dir = resolve_under(upload_root(), dest_dir_rel)
         dest_dir.mkdir(parents=True, exist_ok=True)
-        target = _unique_target(dest_dir, desired_name)
-        os.replace(tmp_path, target)
+        target = _publish(tmp_path, dest_dir, desired_name)
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -114,8 +129,7 @@ def save_bytes(data: bytes, dest_dir_rel: str, desired_name: str) -> dict:
     try:
         dest_dir = resolve_under(upload_root(), dest_dir_rel)
         dest_dir.mkdir(parents=True, exist_ok=True)
-        target = _unique_target(dest_dir, desired_name)
-        os.replace(tmp_path, target)
+        target = _publish(tmp_path, dest_dir, desired_name)
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -135,7 +149,7 @@ def move_to_trash(relative_path: str) -> str | None:
     month = now_local().strftime("%Y-%m")
     dest_dir = trash_root() / month
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / f"{uuid.uuid4().hex}_{src.name}"
+    dest = dest_dir / f"{uuid.uuid4().hex}{src.suffix}"
     os.replace(src, dest)
     return dest.relative_to(trash_root()).as_posix()
 

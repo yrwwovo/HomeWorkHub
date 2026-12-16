@@ -1,5 +1,6 @@
 """导出：Excel 报表（提交记录 / 未提交名单 / 导入模板 / 审计日志）与 ZIP 打包。"""
 import csv
+import hashlib
 import io
 import zipfile
 
@@ -127,9 +128,18 @@ def audit_workbook(rows: list[dict], title: str = "审计日志") -> io.BytesIO:
     return _save(wb)
 
 
-def build_submission_zip(course_class, assignment, submissions: list) -> tuple[io.BytesIO, int]:
+def build_submission_zip(course_class, assignment, submissions: list):
     """按 <班级代码>/<作业文件夹>/<最终文件名> 结构打包，并附 manifest.csv。"""
-    buffer = io.BytesIO()
+    from tempfile import SpooledTemporaryFile
+    buffer = SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+    try:
+        return _write_bundle(course_class, assignment, submissions, buffer)
+    except Exception:
+        buffer.close()
+        raise
+
+
+def _write_bundle(course_class, assignment, submissions, buffer):
     missing: list[str] = []
     count = 0
     manifest = io.StringIO()
@@ -151,35 +161,41 @@ def build_submission_zip(course_class, assignment, submissions: list) -> tuple[i
     )
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for submission in submissions:
-            file = submission.file
-            if file is None:
-                continue
-            try:
-                source = storage.absolute_path(file.relative_path)
-            except storage.StorageError:
-                missing.append(file.stored_name)
-                continue
-            if not source.is_file():
-                missing.append(file.stored_name)
-                continue
-            arcname = f"{course_class.code}/{assignment.folder_name}/{file.stored_name}"
-            zf.write(source, arcname=arcname)
-            writer.writerow(
-                [
-                    course_class.name,
-                    submission.student.student_no,
-                    submission.student.name,
-                    assignment.title,
-                    f"v{submission.version}",
-                    to_local(submission.submitted_at).strftime("%Y-%m-%d %H:%M:%S"),
-                    "是" if submission.is_late else "否",
-                    file.stored_name,
-                    file.original_name,
-                    file.size_bytes,
-                    file.sha256,
-                ]
-            )
-            count += 1
+            if not submission.files or len(submission.files) != submission.file_count:
+                raise storage.StorageError("附件记录不完整，请核查提交记录")
+            for file in submission.files:
+                try:
+                    source = storage.absolute_path(file.relative_path)
+                except storage.StorageError:
+                    missing.append(file.stored_name)
+                    continue
+                if not source.is_file():
+                    missing.append(file.stored_name)
+                    continue
+                arcname = f"{course_class.code}/{assignment.folder_name}/{file.stored_name}"
+                digest = hashlib.sha256()
+                with source.open("rb") as src, zf.open(arcname, "w", force_zip64=True) as out:
+                    while chunk := src.read(1024 * 1024):
+                        digest.update(chunk)
+                        out.write(chunk)
+                if digest.hexdigest() != file.sha256:
+                    raise storage.StorageError("文件与回执校验值不符，请核查备份")
+                writer.writerow(
+                    [
+                        course_class.name,
+                        submission.student.student_no,
+                        submission.student.name,
+                        assignment.title,
+                        f"v{submission.version}",
+                        to_local(submission.submitted_at).strftime("%Y-%m-%d %H:%M:%S"),
+                        "是" if submission.is_late else "否",
+                        file.stored_name,
+                        file.original_name,
+                        file.size_bytes,
+                        file.sha256,
+                    ]
+                )
+                count += 1
         manifest_bytes = manifest.getvalue().encode("utf-8-sig")
         zf.writestr("manifest.csv", manifest_bytes)
     if missing:

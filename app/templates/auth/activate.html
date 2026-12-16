@@ -22,6 +22,8 @@
             <div class="form-text">与教师导入名单中的姓名一致，用于核验身份。</div>
           </div>
           <div class="mb-3">
+            {% if config.REQUIRE_ACTIVATION %}<label for="activation_code">教师发放的一次性激活码</label>
+            <input class="form-control mb-3" id="activation_code" name="activation_code" required autocomplete="off">{% endif %}
             <label class="form-label" for="password">新密码</label>
             <input class="form-control" id="password" name="password" type="password" autocomplete="new-password" required>
             <div class="form-text">8–20 位，须同时包含大写字母、小写字母和数字，不能包含空格。</div>

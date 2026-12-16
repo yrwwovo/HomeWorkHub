@@ -1,4 +1,6 @@
 """登录、登出、改密。"""
+from flask import current_app
+from ..services.operations import serialized
 from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
@@ -111,6 +113,7 @@ def logout():
 
 
 @auth_bp.route("/activate", methods=["GET", "POST"])
+@serialized
 def activate():
     """学生首次使用：账号由教师导入、尚无密码，用学号+姓名核验后自行设置密码。"""
     if request.method == "POST":
@@ -138,6 +141,19 @@ def activate():
         if user.has_password():
             flash("该账号已设置密码，请直接登录；忘记密码请联系教师重置。", "info")
             return redirect(url_for("auth.login"))
+        if current_app.config["REQUIRE_ACTIVATION"]:
+            from itsdangerous import URLSafeTimedSerializer, BadData
+            serializer = URLSafeTimedSerializer(current_app.secret_key, salt="student-activation-v1")
+            try:
+                valid = serializer.loads(request.form.get("activation_code", "").strip(),
+                                         max_age=86400) == [user.id, user.auth_version]
+            except BadData:
+                valid = False
+            if not valid or not user.is_active:
+                security.record_failure(key)
+                security.record_ip_failure(ip)
+                flash("激活码无效或已过期，请联系任课教师。", "danger")
+                return render_template("auth/activate.html", username=username, name=name), 400
         if password != confirm:
             errors.append("两次输入的密码不一致")
         errors.extend(security.validate_password(password, student_no=student.student_no, name=name))

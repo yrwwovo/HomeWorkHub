@@ -18,7 +18,7 @@ HTTP 请求
 | 表 | 关键字段 | 说明 |
 | --- | --- | --- |
 | users | username、password_hash、role、auth_version、must_change_password、is_active | 三种角色共用；`auth_version` 用于强制下线 |
-| course_classes | name、code(唯一)、teacher_id、is_archived | 班级归属教师 |
+| classes | name、code(唯一)、teacher_id、is_archived | 班级归属教师 |
 | students | student_no(唯一)、name、user_id | 学生档案与账号一一对应 |
 | enrollments | class_id + student_id(唯一) | 多对多选课关系 |
 | assignments | class_id、title、deadline、allow_late、allowed_exts、max_size_mb、max_files、naming_template、folder_name、status | draft/published/closed |
@@ -42,14 +42,15 @@ HTTP 请求
 
 **撤回**：仅截止前允许；文件 `move_to_trash` 到 `instance/trash/yyyy-mm/`，提交状态置 deleted，`deleted_at` 记录时间，历史保留。
 
-## 4. 下载与台账
+## 4. 下载、台账与收件确认
 
 - 单文件：`/teacher/submissions/<id>/download` → `send_file`，写 `download_logs(kind=single)`。
 - 整班打包：`/teacher/assignments/<id>/download?mode=all|new`
-  - 取该作业所有有效提交（每人最新版本，`status=submitted`）。
-  - `mode=new` 时取该教师该作业最近一次 `kind=batch` 的 `created_at` 作为游标，仅打包在此之后的提交；没有新提交则 flash 提示并跳回。
-  - ZIP 内路径 `<班级代码>/<作业目录>/<最终文件名>`，附 `manifest.csv`（UTF-8 BOM，Excel 直接打开不乱码），写一条 `kind=batch` 台账（`batch_id` 为 uuid，单文件行同 batch）。
-- 台账页 `/teacher/assignments/<id>/download-log` 按时间倒序展示该作业的下载记录（谁、何时、单文件还是整包、文件数）。
+  - 取该作业所有学生的**最新有效版本**（`status=submitted`）。
+  - `mode=new`：排除该教师已确认收齐的附件，打包其余最新有效附件；没有可打包内容时 flash 提示并跳回。更新版本或撤回转 deleted 后，按当前有效版本重新参与打包。
+  - ZIP 内路径 `<班级代码>/<作业目录>/<最终文件名>`，附 `manifest.csv`（UTF-8 BOM，Excel 直接打开不乱码）；压缩包文件名末尾带批次编号（`batch_id` 前 8 位）。
+  - 记账：每个附件写一行 `download_logs(batch_id, kind="pending")`；教师打开 ZIP 核对后，在作业详情点“确认收齐”（`POST /teacher/assignments/<id>/received/<batch>`），该批附件改为 `kind="received"`，之后增量才排除；确认前可重新下载本批。
+- 台账页 `/teacher/assignments/<id>/download-log` 按时间倒序展示该作业的下载记录（谁、何时、单文件、待确认批次、已确认批次）。
 
 ## 5. 名单导入
 
@@ -63,17 +64,26 @@ HTTP 请求
 ## 6. 安全设计
 
 - 密码：Werkzeug scrypt；强度 8–20 位、大小写+数字、不含空白、不等于学号/姓名。
-- 登录限流：进程内按 `(username, ip)` 计数，超过 `LOGIN_MAX_FAILURES` 锁定 15 分钟。
+- 登录限流：进程内按 `(username, ip)` 计数，超过 `LOGIN_MAX_FAILURES` 锁定 15 分钟；另设来源 IP 滑动窗口（默认 30 次/5 分钟）。只有 `TRUSTED_PROXIES` 内的代理才采信 `X-Forwarded-For`，并从右向左取首个非代理地址。
 - 会话：HttpOnly、SameSite=Lax、8 小时；`auth_version` 变更（改密/停用/重置）后旧会话立即失效（before_request 校验）。
 - 首登强制改密：`must_change_password` 用户仅可访问改密/登出/静态资源。
 - 越权：`guards.role_required` + `owned_class_or_404/owned_assignment_or_404`，教师只能操作自己的班级。
-- 上传：存于 `instance/uploads`，不暴露为静态目录；路径经 `resolve_under` 防逃逸；扩展名白名单；文件名清洗。
+- 上传：存于 `instance/uploads`，不暴露为静态目录；路径经 `resolve_under` 防逃逸；扩展名白名单；文件名清洗；单文件 25MB、最多 5 个、请求体总上限 127MB；提交前检查班级配额与磁盘余量。
 - 响应头：`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy`。
 - CSRF：全局 `CSRFProtect`，所有表单带 `csrf_token()`；登出也用 POST。
+- 生产模式：强制独立实例目录、48 位以上 `SECRET_KEY`、`PUBLIC_HOST`、可信代理与 HTTPS 反代校验、`SESSION_COOKIE_SECURE`、HSTS、可信主机；禁用 `seed-demo`。
+- 并发：写事务串行化（`operations.serialized`），版本唯一约束兜底；冲突重试失败返回 503。
 
-## 7. 测试策略
+## 7. 运维与部署
+
+- `deploy/demo.py`：临时实例演示入口（端口 5055），不触碰 `instance/` 数据。
+- `deploy/production.ps1`：`init / check / snapshot`；`deploy/Caddyfile` 提供 HTTPS 反代示例。
+- `app/cli.py`：`init-db`、`create-teacher`、`db-info`、`backup`、`restore-copy`、`backup-loop`、`storage-check`、`storage-watch`；生产模式不注册 `seed-demo`。
+- 激活码：教师按学生生成，24 小时有效，重发即作废旧码；开启 `REQUIRE_ACTIVATION` 或生产模式时，学生自助设置密码必须提供激活码。
+
+## 8. 测试策略
 
 - 单元：命名模板（合法/非法/路径逃逸/截断）、存储（哈希、冲突、回收站、空文件、越界路径）。
-- 集成：登录成功/失败/锁定、角色 403、首登改密拦截、提交版本与回执、迟交、撤回、增量 ZIP 与台账、导入三类场景。
-- 冒烟：三角色主要页面渲染 + 关键 POST（提交、下载、导出）。
-- 运行：`.venv\Scripts\python.exe -m pytest -q`（29 passed）。
+- 集成：登录成功/失败/锁定、角色 403、首登改密拦截、提交版本与回执、迟交、撤回、全量/增量 ZIP 与台账、收件确认与重下、多附件、相同内容、名单导入三类场景、激活码、配额、并发、备份恢复、生产 HTTPS 约束。
+- 冒烟：三角色主要页面渲染 + 关键 POST（提交、下载、导出）；部署脚本见 `deploy/verify_flow.py`。
+- 运行：`.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider --tb=short -o addopts= -q`（67 passed）。

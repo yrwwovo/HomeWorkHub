@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ assignment.title }} · 作业通{% endblock %}
 {% block content %}
+<p class="{{ 'alert alert-warning' if used_mb >= config.CLASS_QUOTA_MB * 0.9 else 'small text-body-secondary' }}">班级存储（含历史版本） {{ "%.2f"|format(used_mb) }} / {{ config.CLASS_QUOTA_MB }} MB {% if used_mb >= config.CLASS_QUOTA_MB * 0.9 %}已达到配额 90%，请联系管理员。{% endif %}</p>
+<div class="alert alert-info">下载后请解压核对，<a href="{{ request.path }}">刷新查看批次</a>，按 ZIP 文件名末尾编号确认收齐。未确认时可再次点击“仅下载新提交”重取当前有效版本。旧台账不自动视为已收。
+{% for batch, count in pending %}
+<form method="post" class="mt-1" action="{{ url_for('teacher.received',assignment_id=assignment.id,batch=batch) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+批次 {{ batch[:12] }}（{{ count }} 份附件） <a href="{{ url_for('teacher.download_zip',assignment_id=assignment.id,retry=batch) }}">重下本批</a> <button class="btn btn-sm btn-primary">确认本批收齐</button></form>
+{% endfor %}</div>
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb small">
     <li class="breadcrumb-item"><a href="{{ url_for('teacher.classes') }}">我的班级</a></li>
@@ -59,7 +66,7 @@
       <i class="bi bi-arrow-repeat me-1"></i>仅下载新提交
     </a>
     <span class="small text-body-secondary">
-      {% if last_batch %}上次批量下载：{{ last_batch|localtime }}{% else %}尚未批量下载过{% endif %}
+      {% if last_batch %}已确认的最近批次：{{ last_batch|localtime }}{% else %}尚无已确认批次{% endif %}
     </span>
     <span class="vr d-none d-lg-block"></span>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('teacher.export_submissions', assignment_id=assignment.id) }}"><i class="bi bi-file-earmark-excel me-1"></i>导出提交记录</a>
@@ -71,7 +78,7 @@
       <label class="small text-body-secondary mb-0" for="manifest">按清单核对：</label>
       <input class="form-control form-control-sm" id="manifest" name="manifest" type="file" accept=".csv" required style="max-width: 16rem;">
       <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-shield-check me-1"></i>只打包清单外的提交</button>
-      <span class="small text-body-secondary">上传上次下载的 manifest.csv，按 SHA-256 跳过已经拿过的文件</span>
+      <span class="small text-body-secondary">上传上次下载的 manifest.csv，按学号、版本、文件名及 SHA-256 跳过已经拿过的文件</span>
     </form>
   </div>
 </div>
@@ -135,14 +142,14 @@
               <td class="small text-nowrap">{{ sub.submitted_at|localtime if sub else '—' }}</td>
               <td class="small">
                 {% if sub and sub.file %}
-                  <span class="font-monospace" title="{{ sub.file.stored_name }}">{{ sub.file.stored_name|truncate(32, True, '…') }}</span>
+                  <span class="font-monospace" title="{{ sub.file.stored_name }}">{{ sub.files|length }} 件 · {{ sub.file.stored_name|truncate(26, True, "…") }}</span>
                   <div class="text-body-secondary font-monospace" title="{{ sub.file.sha256 }}">sha256: {{ sub.file.sha256[:10] }}…</div>
                 {% else %}—{% endif %}
               </td>
-              <td class="text-end small">{{ sub.file.size|filesize if sub and sub.file else '—' }}</td>
+              <td class="text-end small">{{ sub.files|sum(attribute="size_bytes")|filesize if sub and sub.file else '—' }}</td>
               <td class="text-end">
                 {% if sub and sub.file %}
-                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher.download_submission', submission_id=sub.id) }}"><i class="bi bi-download"></i></a>
+                {% for f in sub.files %}<a class="btn btn-sm btn-outline-primary" title="{{ f.stored_name }}" href="{{ url_for('teacher.download_submission', submission_id=sub.id,file_id=f.id) }}"><i class="bi bi-download"></i>{{ loop.index }}</a>{% endfor %}
                 {% endif %}
               </td>
             </tr>

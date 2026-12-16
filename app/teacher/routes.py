@@ -318,7 +318,7 @@ def import_preview(class_id: int, token: str):
         return redirect(url_for("teacher.import_students", class_id=course_class.id))
 
     if request.method == "POST":
-        issue = request.form.get("issue_passwords") == "on"
+        issue = not current_app.config["REQUIRE_ACTIVATION"] and request.form.get("issue_passwords") == "on"
         try:
             summary = imports.confirm_import(course_class, payload["valid"])
         except Exception:
@@ -672,7 +672,7 @@ def assignment_detail(assignment_id: int):
         .filter(
             DownloadLog.assignment_id == assignment.id,
             DownloadLog.teacher_id == current_user.id,
-            DownloadLog.kind == "batch",
+            DownloadLog.kind == "received",
         )
         .scalar()
     )
@@ -684,8 +684,10 @@ def assignment_detail(assignment_id: int):
             "allowed_exts": assignment.ext_list,
         },
     )
+    from ..services.operations import class_usage, MiB
     return render_template(
         "teacher/assignment_detail.html",
+        used_mb=class_usage(assignment.class_id) / MiB,
         assignment=assignment,
         course_class=course_class,
         students=students,
@@ -695,6 +697,9 @@ def assignment_detail(assignment_id: int):
         logs=logs,
         teachers=teachers,
         last_batch=last_batch,
+        pending=db.session.query(DownloadLog.batch_id, func.count(DownloadLog.id)).filter_by(
+            assignment_id=assignment.id, teacher_id=current_user.id, kind="pending"
+        ).group_by(DownloadLog.batch_id).order_by(func.max(DownloadLog.id).desc()).limit(5).all(),
         previews=previews,
     )
 
@@ -734,8 +739,9 @@ def _submission_or_404(submission_id: int) -> Submission:
 @teacher_required
 def download_submission(submission_id: int):
     submission = _submission_or_404(submission_id)
-    file = submission.file
-    if file is None or storage.file_missing(file.relative_path):
+    fid = request.args.get("file_id", type=int)
+    file = next((f for f in submission.files if f.id == fid), None) if fid else submission.file
+    if not submission.is_effective or file is None or storage.file_missing(file.relative_path):
         flash("文件在磁盘上不存在，可能已被清理，请联系管理员。", "danger")
         return redirect(url_for("teacher.assignment_detail", assignment_id=submission.assignment_id))
     path = storage.absolute_path(file.relative_path)
@@ -768,24 +774,22 @@ def download_submission(submission_id: int):
 def download_zip(assignment_id: int):
     assignment = owned_assignment_or_404(assignment_id)
     mode = request.args.get("mode", "all")
-    since = None
-    if mode == "new":
-        since = (
-            db.session.query(func.max(DownloadLog.created_at))
-            .filter(
-                DownloadLog.assignment_id == assignment.id,
-                DownloadLog.teacher_id == current_user.id,
-                DownloadLog.kind == "batch",
-            )
-            .scalar()
-        )
-
-    latest = effective_submissions(assignment)
-    chosen = [
-        s
-        for s in latest.values()
-        if since is None or (s.submitted_at and s.submitted_at > since)
-    ]
+    acknowledged = {r.file_id for r in DownloadLog.query.filter_by(
+        teacher_id=current_user.id, assignment_id=assignment.id, kind="received"
+    )} if mode == "new" else set()
+    chosen = [sub for sub in effective_submissions(assignment).values()
+              if any(f.id not in acknowledged for f in sub.files)]
+    retry = request.args.get("retry")
+    if retry:
+        expected = {r.file_id for r in DownloadLog.query.filter_by(assignment_id=assignment.id,
+                    teacher_id=current_user.id, batch_id=retry, kind="pending")}
+        if not expected:
+            abort(404)
+        chosen = [sub for sub in effective_submissions(assignment).values()
+                  if any(f.id in expected for f in sub.files)]
+        if {f.id for sub in chosen for f in sub.files} != expected:
+            flash("该批次已有撤回或更新，请重新获取最新提交。", "warning")
+            return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
     if not chosen:
         flash("没有可下载的提交（增量模式下可能自上次下载后没有新提交）。", "warning")
         return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
@@ -798,19 +802,20 @@ def download_zip(assignment_id: int):
         flash(str(exc), "danger")
         return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
 
-    batch_id = str(uuid.uuid4())
-    for submission in chosen:
-        file = submission.file
-        db.session.add(
-            DownloadLog(
-                teacher_id=current_user.id,
-                assignment_id=assignment.id,
-                submission_id=submission.id,
-                file_id=file.id if file else None,
-                batch_id=batch_id,
-                kind="batch",
-            )
-        )
+    batch_id = retry or str(uuid.uuid4())
+    if not retry:
+        for submission in chosen:
+            for file in submission.files:
+                db.session.add(
+                    DownloadLog(
+                        teacher_id=current_user.id,
+                        assignment_id=assignment.id,
+                        submission_id=submission.id,
+                        file_id=file.id if file else None,
+                        batch_id=batch_id,
+                        kind="pending",
+                    )
+                )
     audit.log_action(
         "DOWNLOAD_BATCH",
         target_type="assignment",
@@ -820,15 +825,15 @@ def download_zip(assignment_id: int):
     db.session.commit()
 
     stamp = utcnow().strftime("%Y%m%d%H%M")
-    label = "new" if since is not None else "all"
-    name = f"{assignment.course_class.code}_{assignment.folder_name}_{label}_{stamp}.zip"
+    label = "new" if mode == "new" else "all"
+    name = f"{assignment.course_class.code}_{assignment.folder_name}_{label}_{stamp}_{batch_id[:12]}.zip"
     return send_file(buffer, as_attachment=True, download_name=name, mimetype="application/zip")
 
 
 @teacher_bp.route("/assignments/<int:assignment_id>/download-manifest", methods=["POST"])
 @teacher_required
 def download_manifest(assignment_id: int):
-    """按教师手上的 manifest.csv 核对：只打包“哈希不在清单里”的提交。
+    """按教师手上的 manifest.csv 核对班级、作业、学号、版本、文件名与哈希。
 
     用于换电脑/重装/多人协作后，凭上次下载的清单恢复“哪些已经拿过”，
     不依赖本机台账时间游标。
@@ -851,7 +856,10 @@ def download_manifest(assignment_id: int):
         )
         if field is None:
             raise ValueError("清单缺少 SHA-256 列")
-        known = {row[field].strip().lower() for row in reader if row.get(field)}
+        if not {"班级", "作业", "学号", "版本", "最终文件名"}.issubset(reader.fieldnames):
+            raise ValueError("需要完整的系统清单，不能仅凭哈希判断提交人")
+        known = {(r["班级"], r["作业"], r["学号"], r["版本"], r["最终文件名"], r[field].strip().lower())
+                 for r in reader if r.get(field)}
     except (UnicodeDecodeError, ValueError, csv.Error) as exc:
         flash(f"清单无法解析：{exc}", "danger")
         return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
@@ -864,7 +872,9 @@ def download_manifest(assignment_id: int):
     chosen = [
         submission
         for submission in latest.values()
-        if any((f.sha256 or "").lower() not in known for f in submission.files)
+        if any((assignment.course_class.name, assignment.title, submission.student.student_no,
+                f"v{submission.version}", f.stored_name, f.sha256.lower()) not in known
+               for f in submission.files)
     ]
     if not chosen:
         flash("清单内的文件都已下载过，没有新的提交。", "info")
@@ -880,17 +890,17 @@ def download_manifest(assignment_id: int):
 
     batch_id = str(uuid.uuid4())
     for submission in chosen:
-        file = submission.file
-        db.session.add(
-            DownloadLog(
-                teacher_id=current_user.id,
-                assignment_id=assignment.id,
-                submission_id=submission.id,
-                file_id=file.id if file else None,
-                batch_id=batch_id,
-                kind="manifest",
+        for file in submission.files:
+            db.session.add(
+                DownloadLog(
+                    teacher_id=current_user.id,
+                    assignment_id=assignment.id,
+                    submission_id=submission.id,
+                    file_id=file.id if file else None,
+                    batch_id=batch_id,
+                    kind="manifest",
+                )
             )
-        )
     audit.log_action(
         "DOWNLOAD_BATCH",
         target_type="assignment",
@@ -900,7 +910,7 @@ def download_manifest(assignment_id: int):
     db.session.commit()
 
     stamp = utcnow().strftime("%Y%m%d%H%M")
-    name = f"{assignment.course_class.code}_{assignment.folder_name}_manifest_{stamp}.zip"
+    name = f"{assignment.course_class.code}_{assignment.folder_name}_manifest_{stamp}_{batch_id[:12]}.zip"
     return send_file(buffer, as_attachment=True, download_name=name, mimetype="application/zip")
 
 
@@ -911,20 +921,20 @@ def export_submissions(assignment_id: int):
     latest = effective_submissions(assignment)
     rows = []
     for submission in sorted(latest.values(), key=lambda s: s.student.student_no):
-        file = submission.file
-        rows.append(
-            {
-                "student_no": submission.student.student_no,
-                "name": submission.student.name,
-                "version": submission.version,
-                "submitted_at": fmt_local(submission.submitted_at, "%Y-%m-%d %H:%M:%S"),
-                "is_late": submission.is_late,
-                "stored_name": file.stored_name if file else "",
-                "size_bytes": file.size_bytes if file else 0,
-                "sha256": file.sha256 if file else "",
-                "status_label": submission.status_label,
-            }
-        )
+        for file in submission.files:
+            rows.append(
+                {
+                    "student_no": submission.student.student_no,
+                    "name": submission.student.name,
+                    "version": submission.version,
+                    "submitted_at": fmt_local(submission.submitted_at, "%Y-%m-%d %H:%M:%S"),
+                    "is_late": submission.is_late,
+                    "stored_name": file.stored_name if file else "",
+                    "size_bytes": file.size_bytes if file else 0,
+                    "sha256": file.sha256 if file else "",
+                    "status_label": submission.status_label,
+                }
+            )
     buffer = exports.submissions_workbook(assignment, rows)
     audit.log_action(
         "EXPORT_SUBMISSIONS",
@@ -997,3 +1007,35 @@ def download_logs(assignment_id: int):
         teachers=teachers,
         submissions=submissions,
     )
+
+@teacher_bp.post("/assignments/<int:assignment_id>/received/<batch>")
+@teacher_required
+def received(assignment_id, batch):
+    assignment = owned_assignment_or_404(assignment_id)
+    rows = DownloadLog.query.filter_by(teacher_id=current_user.id, assignment_id=assignment.id,
+                                       batch_id=batch, kind="pending").all()
+    if not rows:
+        abort(404)
+    for row in rows:
+        row.kind = "received"
+    audit.log_action("BATCH_RECEIVED", target_type="assignment", target_id=assignment.id,
+                     detail={"batch": batch, "files": len(rows)})
+    db.session.commit()
+    flash("已确认收齐，本批次附件将从增量下载中排除。", "success")
+    return redirect(url_for("teacher.assignment_detail", assignment_id=assignment.id))
+
+@teacher_bp.post("/classes/<int:class_id>/students/<int:student_id>/activation")
+@teacher_required
+def activation_code(class_id, student_id):
+    from itsdangerous import URLSafeTimedSerializer
+    course = owned_class_or_404(class_id)
+    student = db.session.get(Student, student_id)
+    if not student or course.id not in student.class_ids() or student.user.has_password():
+        abort(404)
+    user = student.user
+    user.auth_version += 1
+    audit.log_action("ISSUE_ACTIVATION", target_type="user", target_id=user.id)
+    db.session.commit()
+    token = URLSafeTimedSerializer(current_app.secret_key, salt="student-activation-v1").dumps(
+        [user.id, user.auth_version])
+    return render_template("teacher/code.html", student=student, token=token), 200, {"Cache-Control":"no-store"}

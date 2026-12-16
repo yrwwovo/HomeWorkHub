@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<h1>学生首次激活</h1>
+<p>{{ student.name }}（{{ student.student_no }}） 请核实身份后单独发送，24 小时内有效，重新生成后旧码失效。</p>
+<code id="activation">{{ token }}</code>{% endblock %}
