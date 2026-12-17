@@ -647,7 +647,7 @@ def slide_limits(prs, layout):
 
     shape(s, MSO_SHAPE.RECTANGLE, ML, 6.18, 0.04, 0.4, fill=BLUE)
     textbox(s, ML + 0.22, 6.2, CW - 0.3, 0.38,
-            [("下一步：用真实课程数据在本机完成一轮试用，再评估后续扩展条件。", 11.5, True, INK)])
+            [("下一步：在本机使用课程样例数据完成试用，再评估后续扩展条件。", 11.5, True, INK)])
     footer(s, "13")
 
 
