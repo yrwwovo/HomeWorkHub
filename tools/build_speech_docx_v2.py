@@ -111,7 +111,7 @@ def build_cover(doc):
     for line in (
         "个人独立完成　｜　软件 242　贾子轩",
         "学号 2406100409　｜　指导教师　陈红倩",
-        "配合答辩 PPT 正式版（14 页）　·　控制在 10 分钟以内",
+        "配合答辩 PPT 正式版（14 页）　·　约 6 分钟（含 1 分 30 秒演示）",
     ):
         centered(doc, line, "宋体", 11, False, GRAY, after=5)
     centered(doc, "2026 年 12 月", "宋体", 11, False, GRAY, before=36)
@@ -194,7 +194,7 @@ def main():
         else:
             rich(p, stripped, size=12)
 
-    doc.core_properties.title = "《作业通 HomeworkHub》答辩演讲稿（正式版）"
+    doc.core_properties.title = "《作业通 HomeworkHub》答辩演讲稿（6 分钟版）"
     doc.core_properties.author = "贾子轩"
     doc.save(OUT)
     print("saved", OUT)
